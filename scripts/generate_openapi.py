@@ -32,7 +32,6 @@ def main() -> None:
             },
         },
     }
-
     for path_item in spec.get("paths", {}).values():
         for operation in path_item.values():
             if not isinstance(operation, dict):
@@ -47,11 +46,8 @@ def main() -> None:
                         }
                     },
                 }
-
-    (ROOT / "openapi.yaml").write_text(
-        yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=120),
-        encoding="utf-8",
-    )
+    output = yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=120)
+    (ROOT / "openapi.yaml").write_bytes(output.encode("utf-8"))
 
 
 if __name__ == "__main__":

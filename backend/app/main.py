@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
@@ -22,11 +21,9 @@ from app.api.v1 import api_router
 from app.core.config import settings
 from app.db.session import Base, engine
 from app.models import Battery, InsolationCache, Inverter, Project, SolarPanel, User  # noqa: F401
-from app.schemas.health import HealthResponse
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(message)s")
 logger = logging.getLogger("solarcalc")
-_started_at = time.monotonic()
 
 
 @asynccontextmanager
@@ -40,7 +37,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.project_name,
-    version=settings.app_version,
+    version="1.0.0",
     description=(
         "Расчёт и проектирование солнечных электростанций. "
         "Все инженерные формулы выполняются на сервере."
@@ -71,21 +68,9 @@ async def validation_handler(request: Request, exc: RequestValidationError) -> J
     )
 
 
-@app.get(
-    "/health",
-    response_model=HealthResponse,
-    tags=["Сервис"],
-    summary="Проверка доступности",
-)
-def health() -> HealthResponse:
-    """Возвращает состояние сервиса для мониторинга и проверки контейнера."""
-    return HealthResponse(
-        status="ok",
-        service=settings.project_name,
-        version=settings.app_version,
-        uptime_seconds=round(time.monotonic() - _started_at, 2),
-        database="sqlite" if settings.is_sqlite else "postgresql",
-    )
+@app.get("/health", tags=["Сервис"], summary="Проверка доступности")
+def health() -> dict[str, str]:
+    return {"status": "ok", "database": "sqlite" if settings.is_sqlite else "postgresql"}
 
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)

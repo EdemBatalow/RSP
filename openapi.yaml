@@ -9,7 +9,6 @@ paths:
       tags:
       - Сервис
       summary: Проверка доступности
-      description: Возвращает состояние сервиса для мониторинга и проверки контейнера.
       operationId: health_health_get
       responses:
         '200':
@@ -17,7 +16,10 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthResponse'
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Health Health Get
   /api/v1/calculate:
     post:
       tags:
@@ -1804,36 +1806,6 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
-    HealthResponse:
-      properties:
-        status:
-          type: string
-          const: ok
-          title: Status
-        service:
-          type: string
-          title: Service
-        version:
-          type: string
-          title: Version
-        uptime_seconds:
-          type: number
-          minimum: 0.0
-          title: Uptime Seconds
-        database:
-          type: string
-          enum:
-          - sqlite
-          - postgresql
-          title: Database
-      type: object
-      required:
-      - status
-      - service
-      - version
-      - uptime_seconds
-      - database
-      title: HealthResponse
     InverterCreate:
       properties:
         name:
