@@ -1,0 +1,124 @@
+@startuml erd-target-reference
+' Целевая схема, 3НФ. Часть 3: справочники и климатические данные.
+' Рендер: node render.mjs erd-target-reference
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1F3B57
+  ArrowColor #1F3B57
+  HeaderBackgroundColor #E8EEF4
+}
+skinparam class<<внешняя>> {
+  BackgroundColor #F5F5F5
+  BorderColor #9A9A9A
+  HeaderBackgroundColor #EDEDED
+}
+title Целевая схема (3НФ). Часть 3 — справочники и климат
+
+entity "clearness_profiles" as profiles {
+  * id : smallint <<PK>>
+  --
+  * code : varchar(40) <<UQ>>
+  * reference_city : varchar(120)
+  * annual_ghi_kwh_m2 : numeric(6,1)
+  * source : varchar(40)
+  ..ограничения..
+  CHECK annual_ghi_kwh_m2 > 0
+}
+
+entity "clearness_months" as kt {
+  * profile_id : smallint <<PK, FK clearness_profiles>>
+  * month : smallint <<PK>>
+  --
+  * kt : numeric(4,3)
+  ..ограничения..
+  CHECK month BETWEEN 1 AND 12
+  CHECK kt > 0 AND kt < 1
+}
+
+entity "regions" as regions {
+  * id : smallint <<PK>>
+  --
+  * slug : varchar(60) <<UQ>>
+  * name : varchar(120)
+  * latitude : numeric(8,5)
+  * longitude : numeric(8,5)
+  * profile_id : smallint <<FK clearness_profiles>>
+  ..ограничения..
+  CHECK latitude BETWEEN -90 AND 90
+  CHECK longitude BETWEEN -180 AND 180
+  ..индексы..
+  ix_regions_name (name)
+}
+
+entity "insolation_cache" as cache {
+  * id : bigint <<PK>>
+  --
+  * latitude : numeric(6,2)
+  * longitude : numeric(6,2)
+  * month : smallint
+  * avg_kwh_per_m2 : numeric(6,3)
+  * source : varchar(20)
+  * updated_at : timestamptz
+  ..ограничения..
+  UNIQUE (latitude, longitude, month)
+  CHECK month BETWEEN 1 AND 12
+  CHECK source IN (nasa, model)
+  ..индексы..
+  ux_insolation_point (latitude, longitude, month)
+}
+
+entity "appliance_categories" as cats {
+  * id : smallint <<PK>>
+  --
+  * name : varchar(60) <<UQ>>
+  * sort_order : smallint = 100
+}
+
+entity "appliance_presets" as presets {
+  * id : smallint <<PK>>
+  --
+  * slug : varchar(60) <<UQ>>
+  * name : varchar(120)
+  * category_id : smallint <<FK appliance_categories>>
+  * power_w : integer
+  * hours_per_day : numeric(4,2)
+  * surge_factor : numeric(4,2) = 1.0
+  ..ограничения..
+  CHECK power_w > 0
+  CHECK hours_per_day BETWEEN 0 AND 24
+  CHECK surge_factor >= 1
+  ..индексы..
+  ix_appliance_presets_category (category_id)
+}
+
+entity "projects" as projects <<внешняя>> {
+  * id : uuid <<PK>>
+  --
+  region_id : smallint <<FK regions>>
+  см. erd-target-projects
+}
+
+entity "project_appliances" as papp <<внешняя>> {
+  * id : bigint <<PK>>
+  --
+  preset_id : smallint <<FK appliance_presets>>
+  см. erd-target-projects
+}
+
+profiles ||--|{ kt       : "ровно 12 значений Kt"
+profiles ||--o{ regions  : "климатическая зона"
+regions  ||--o{ projects : "уточняет координаты"
+cats     ||--o{ presets  : "категория прибора"
+presets  ||--o{ papp     : "подставляется в проект"
+
+note bottom of cache
+  Таблица не связана внешним ключом ни с regions,
+  ни с projects: это кэш по округлённой до 0,25° точке,
+  а не свойство региона. Строка живёт своей жизнью
+  и переиспользуется всеми проектами поблизости.
+end note
+@enduml

@@ -1,0 +1,43 @@
+@startuml c4-container
+' Уровень 2 модели C4 — контейнеры SolarCalc Pro.
+' Контейнер = отдельно запускаемая или разворачиваемая единица: процесс,
+' браузерное приложение, схема базы данных. Модули внутри одного процесса
+' на этом уровне не показываются — им отведён уровень 3 (c4-component-api).
+' Рендер: node render.mjs c4-container
+
+!include <C4/C4_Container>
+
+LAYOUT_WITH_LEGEND()
+title Уровень 2. Контейнеры — SolarCalc Pro
+
+AddElementTag("планируется", $bgColor="#FFFFFF", $borderColor="#9A9A9A", $fontColor="#6E6E6E")
+AddRelTag("планируется", $textColor="#8B8B8B", $lineColor="#8B8B8B", $lineStyle=DashedLine())
+
+Person(user, "Домовладелец", "Гость или зарегистрированный пользователь")
+Person(admin, "Администратор каталога", "Сотрудник магазина")
+
+System_Boundary(solarcalc, "SolarCalc Pro") {
+  Container(spa, "Клиент в браузере", "React 19, TypeScript, Zustand, Recharts, Framer Motion", "Сценарий из восьми шагов, редактор крыши, графики, предпросмотр предложения. Инженерных формул не содержит: показывает то, что вернул сервер")
+  Container(next, "Веб-сервер приложения", "Node 20, Next.js 15 App Router", "Отдаёт разметку и статику, маршрутизация страниц /, /calculator, /projects, /admin")
+  Container(api, "Backend API", "Python 3.11, FastAPI, Pydantic v2, uvicorn", "REST /api/v1: расчёт, подбор комплекта, варианты конфигураций, проекты, авторизация JWT, справочники, админка. Здесь же расчётное ядро и подбор оборудования")
+  ContainerDb(db, "База данных", "PostgreSQL 16 (SQLite при локальной разработке)", "Пользователи и роли, проекты и расчёты, справочник оборудования, справочники регионов и приборов, кэш инсоляции")
+  Container(worker, "Почтовый воркер", "Python, очередь задач", "Отправка коммерческого предложения на e-mail и выдача публичной ссылки", $tags="планируется")
+}
+
+System_Ext(nasa, "NASA POWER API", "Климатология солнечной радиации")
+System_Ext(shop, "Каталог магазина", "комфортныйдом82.рф")
+System_Ext(smtp, "SMTP-сервис", "Доставка писем", $tags="планируется")
+
+Rel_D(user, spa, "Работает со сценарием расчёта", "HTTPS")
+Rel_D(admin, spa, "Ведёт справочник в разделе /admin", "HTTPS")
+Rel_D(spa, next, "Загружает страницы и статику", "HTTPS")
+Rel_D(spa, api, "Вызывает REST-эндпоинты, передаёт токен в заголовке Authorization", "HTTPS, JSON")
+Rel_D(api, db, "Читает справочник, хранит проекты, пользователей и кэш", "SQLAlchemy 2.0 / psycopg")
+Rel_D(api, nasa, "Запрашивает климатологию при промахе кэша, ответ кладёт в базу", "HTTPS, httpx")
+Rel_R(spa, shop, "Открывает карточку товара в новой вкладке", "HTTPS")
+Rel_D(api, worker, "Ставит задачу на отправку предложения", "очередь", $tags="планируется")
+Rel_D(worker, smtp, "Отправляет письмо с вложением", "SMTP", $tags="планируется")
+
+Lay_R(user, admin)
+Lay_R(next, api)
+@enduml

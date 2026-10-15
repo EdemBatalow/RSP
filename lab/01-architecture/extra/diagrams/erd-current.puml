@@ -1,0 +1,127 @@
+@startuml erd-current
+' Схема базы данных SolarCalc Pro как она есть на момент лабораторной работы.
+' Шесть таблиц; весь ход расчёта хранится четырьмя JSON-полями таблицы projects.
+' Рендер: node render.mjs erd-current
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam classFontName "Segoe UI"
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1F3B57
+  ArrowColor #1F3B57
+  HeaderBackgroundColor #E8EEF4
+}
+title Текущая схема (as-is): 6 таблиц
+
+entity "users" as users {
+  * id : uuid <<PK>>
+  --
+  * email : varchar(320) <<UQ>>
+  * hashed_password : varchar(255)
+  full_name : varchar(200)
+  * is_active : boolean = true
+  * is_admin : boolean = false
+  * created_at : timestamptz
+}
+
+entity "projects" as projects {
+  * id : uuid <<PK>>
+  --
+  * user_id : uuid <<FK users>>
+  * title : varchar(200)
+  * input_data : json
+  calculation_result : json
+  equipment_selection : json
+  roof_layout : json
+  * created_at : timestamptz
+  * updated_at : timestamptz
+}
+
+entity "solar_panels" as panels {
+  * id : integer <<PK>>
+  --
+  * slug : varchar(160) <<UQ>>
+  * name : varchar(200)
+  * manufacturer : varchar(120)
+  * power_w : integer
+  * efficiency : numeric(5,2)
+  cell_type : varchar(60)
+  * width_mm : integer
+  * height_mm : integer
+  weight_kg / voc_v / vmp_v : numeric
+  * price : numeric(12,2)
+  product_url / image_url : varchar(500)
+  * is_active : boolean
+  * created_at / updated_at : timestamptz
+}
+
+entity "inverters" as inverters {
+  * id : integer <<PK>>
+  --
+  * slug : varchar(160) <<UQ>>
+  * name : varchar(200)
+  * manufacturer : varchar(120)
+  * type : varchar(20)
+  * power_w : integer
+  peak_power_w : integer
+  battery_voltage : integer
+  mppt_count : integer
+  max_pv_power_w : integer
+  charge_current_a : integer
+  efficiency : numeric(5,2)
+  * price : numeric(12,2)
+  product_url / image_url : varchar(500)
+  * is_active : boolean
+  * created_at / updated_at : timestamptz
+}
+
+entity "batteries" as batteries {
+  * id : integer <<PK>>
+  --
+  * slug : varchar(160) <<UQ>>
+  * name : varchar(200)
+  * manufacturer : varchar(120)
+  * type : varchar(20)
+  * capacity_ah : integer
+  * voltage : integer
+  * dod : numeric(4,2)
+  cycles : integer
+  * price : numeric(12,2)
+  product_url / image_url : varchar(500)
+  * is_active : boolean
+  * created_at / updated_at : timestamptz
+}
+
+entity "insolation_cache" as cache {
+  * id : integer <<PK>>
+  --
+  * latitude : numeric(6,2)
+  * longitude : numeric(6,2)
+  * month : integer
+  * avg_kwh_per_m2 : numeric(6,3)
+  * source : varchar(20)
+  * updated_at : timestamptz
+  ..
+  UNIQUE (latitude, longitude, month)
+}
+
+users ||--o{ projects : "владеет\nON DELETE CASCADE"
+
+note bottom of projects
+  Связи с оборудованием нет: выбранная панель,
+  инвертор и аккумулятор лежат внутри
+  equipment_selection как JSON. База не может
+  ни проверить ссылку, ни ответить на вопрос
+  «в скольких проектах выбрана эта панель».
+end note
+
+note bottom of panels
+  Три таблицы повторяют один набор полей:
+  slug, name, manufacturer, price, product_url,
+  image_url, is_active, отметки времени.
+  Производитель хранится строкой и дублируется
+  в каждой строке каждой таблицы.
+end note
+@enduml

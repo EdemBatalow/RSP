@@ -1,0 +1,499 @@
+@import 'tailwindcss';
+
+/* ==========================================================================
+   SolarCalc Pro — дизайн-система «Solar Atlas».
+   Источник истины: DESIGN.md в корне репозитория.
+
+   Три принципа, из которых выведено всё остальное:
+   1. Бумага, а не карточки. База — тёплый ivory, структуру держат волосяные
+      линейки и воздух, а не рамки со скруглениями и тенями.
+   2. Асимметрия. Сетка 12 колонок, контент смещается, заголовки выходят за
+      колонку текста.
+   3. Цвет дозирован. Графит держит текст, зелёный — бренд и действия,
+      голубой — только данные, янтарь — только солнце.
+   ========================================================================== */
+
+@theme {
+  /* --- бумага: тёплая нейтральная шкала --- */
+  --color-paper-0: #ffffff;
+  --color-paper-50: #fbfaf7;
+  --color-paper-100: #f5f4ef;
+  --color-paper-200: #eeece4;
+  --color-paper-300: #e4e1d6;
+  --color-paper-400: #d6d2c4;
+
+  /* --- графит: почти чёрный с зелёным подтоном --- */
+  --color-graphite-900: #0d1310;
+  --color-graphite-800: #17201c;
+  --color-graphite-700: #222d28;
+  --color-graphite-600: #3b4741;
+  --color-graphite-500: #5c6a63;
+  --color-graphite-400: #808c85;
+  --color-graphite-300: #a4aea8;
+  --color-graphite-200: #c6cdc8;
+  --color-graphite-100: #e2e6e3;
+
+  /* --- зелёный: бренд и действия --- */
+  --color-green-900: #1e3728;
+  --color-green-800: #2a4d38;
+  --color-green-700: #3b6c4c;
+  --color-green-600: #4f8f63;
+  --color-green-500: #61a476;
+  --color-green-400: #72b889;
+  --color-green-300: #9bcfab;
+  --color-green-200: #c2e3cd;
+  --color-green-100: #ddefe3;
+  --color-green-50: #f0f7f2;
+
+  /* --- голубой: данные, аналитика, технологический слой --- */
+  --color-cyan-800: #2f6b78;
+  --color-cyan-700: #3d818f;
+  --color-cyan-600: #4a96a5;
+  --color-cyan-500: #5ba7b5;
+  --color-cyan-400: #7fbec9;
+  --color-cyan-300: #a5d3db;
+  --color-cyan-200: #c6e3e7;
+  --color-cyan-100: #ddeeef;
+  --color-cyan-50: #eef6f7;
+
+  /* --- янтарь: солнце и внимание, строго дозированно --- */
+  --color-amber-700: #b8801a;
+  --color-amber-600: #d99a21;
+  --color-amber-500: #f4b942;
+  --color-amber-300: #f8d488;
+  --color-amber-200: #fbe3a6;
+  --color-amber-100: #fff1c9;
+
+  /* --- семантика --- */
+  --color-positive: #4f8f63;
+  --color-caution: #d99a21;
+  --color-critical: #b4453c;
+
+  /* --- гарнитуры --- */
+  /* Playfair — редакционный слой: заголовки-высказывания и крупные числа.
+     Plex Sans — весь продуктовый интерфейс. Plex Mono — данные и индексы.
+     Inter, Roboto и Arial исключены по ТЗ. */
+  --font-editorial: var(--font-playfair), 'Times New Roman', Georgia, serif;
+  --font-ui: var(--font-plex), 'Segoe UI', Tahoma, sans-serif;
+  --font-data: var(--font-plex-mono), 'Cascadia Mono', Consolas, monospace;
+  --default-font-family: var(--font-ui);
+  --default-mono-font-family: var(--font-data);
+
+  /* --- радиусы: архитектурные, почти прямые углы --- */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 10px;
+
+  /* --- движение --- */
+  --ease-reveal: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-swift: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root {
+  /* поверхности */
+  --canvas: #f5f4ef;
+  --surface: #ffffff;
+  --surface-sunken: #eeece4;
+  --surface-ink: #17201c;
+
+  /* волосяные линии — основной инструмент структуры */
+  --rule: rgba(23, 32, 28, 0.11);
+  --rule-strong: rgba(23, 32, 28, 0.2);
+  --rule-faint: rgba(23, 32, 28, 0.06);
+  --rule-inverse: rgba(255, 255, 255, 0.16);
+
+  /* тени только у всплывающих слоёв */
+  --lift: 0 1px 2px rgba(23, 32, 28, 0.04), 0 14px 40px rgba(23, 32, 28, 0.09);
+  --lift-sm: 0 1px 2px rgba(23, 32, 28, 0.05), 0 4px 14px rgba(23, 32, 28, 0.06);
+
+  /* сетка */
+  --measure: 1320px;
+  --measure-text: 62ch;
+  --gutter: 1.25rem;
+
+  color-scheme: light;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --gutter: 2.5rem;
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --gutter: 4rem;
+  }
+}
+
+/* ==========================================================================
+   База
+   ========================================================================== */
+
+* {
+  border-color: var(--rule);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--color-graphite-800);
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  line-height: 1.6;
+  font-feature-settings: 'ss01';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* Страховка от бокового сдвига. Обрезка живёт именно здесь и никогда на html:
+     `overflow` корня передаётся области просмотра только пока сам корень
+     `visible`. Стоит поставить обрезку на html — передача прекращается, body
+     становится собственным контейнером прокрутки (его `overflow-y` вычисляется
+     в `auto`), и все липкие блоки прилипают к нему вместо окна. Он не
+     прокручивается, поэтому липкость пропадает совсем.
+     Блоки, которые намеренно выходят за край, обрезают себя сами. */
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--color-green-200);
+  color: var(--color-graphite-900);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-green-600);
+  outline-offset: 3px;
+  border-radius: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-track {
+  background: var(--surface-sunken);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-graphite-300);
+  border: 3px solid var(--surface-sunken);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-graphite-400);
+}
+
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}
+
+/* ==========================================================================
+   Типографика
+   ========================================================================== */
+
+/* --- редакционный слой --- */
+
+@utility type-statement {
+  font-family: var(--font-editorial);
+  font-weight: 500;
+  font-size: clamp(2.25rem, 4.6vw, 4rem);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+@utility type-headline {
+  font-family: var(--font-editorial);
+  font-weight: 500;
+  font-size: clamp(2.125rem, 3.8vw, 3.5rem);
+  line-height: 1.08;
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+}
+
+@utility type-chapter {
+  font-family: var(--font-editorial);
+  font-weight: 500;
+  font-size: clamp(1.75rem, 2.6vw, 2.375rem);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+@utility type-lede {
+  font-family: var(--font-ui);
+  font-weight: 400;
+  font-size: clamp(1.0625rem, 1.25vw, 1.1875rem);
+  line-height: 1.62;
+  letter-spacing: -0.005em;
+}
+
+/* --- продуктовый интерфейс --- */
+
+@utility type-title {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.014em;
+}
+
+@utility type-subtitle {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 1.0625rem;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
+}
+
+@utility type-body {
+  font-family: var(--font-ui);
+  font-size: 0.9375rem;
+  line-height: 1.62;
+}
+
+@utility type-small {
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+/* --- данные --- */
+
+/* Индекс главы, подпись оси, служебная метка. */
+@utility type-index {
+  font-family: var(--font-data);
+  font-weight: 500;
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@utility type-figure {
+  font-family: var(--font-editorial);
+  font-weight: 500;
+  font-size: clamp(3rem, 6.5vw, 5.5rem);
+  line-height: 0.94;
+  letter-spacing: -0.035em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+@utility type-figure-sm {
+  font-family: var(--font-editorial);
+  font-weight: 500;
+  font-size: clamp(1.875rem, 3vw, 2.75rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Табличные цифры в продуктовых таблицах и панелях. */
+@utility numeric {
+  font-family: var(--font-data);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  letter-spacing: -0.01em;
+}
+
+/* ==========================================================================
+   Сетка и композиция
+   ========================================================================== */
+
+@utility shell {
+  width: 100%;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@utility shell-wide {
+  width: 100%;
+  max-width: 1680px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Двенадцать колонок — основа асимметричных раскладок. */
+@utility grid-12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+}
+
+@utility measure {
+  max-width: var(--measure-text);
+}
+
+/* Волосяная линейка — главный структурный элемент вместо рамок. */
+@utility rule-top {
+  border-top: 1px solid var(--rule);
+}
+
+@utility rule-bottom {
+  border-bottom: 1px solid var(--rule);
+}
+
+@utility rule-left {
+  border-left: 1px solid var(--rule);
+}
+
+@utility panel {
+  background-color: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+}
+
+@utility panel-sunken {
+  background-color: var(--surface-sunken);
+  border-radius: var(--radius-md);
+}
+
+@utility ink-section {
+  background-color: var(--surface-ink);
+  color: var(--color-paper-100);
+}
+
+/* ==========================================================================
+   Фактуры
+   ========================================================================== */
+
+/* Тонкая техническая сетка — читается как миллиметровка чертежа. */
+.grid-paper {
+  background-image:
+    linear-gradient(to right, rgba(23, 32, 28, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 32, 28, 0.045) 1px, transparent 1px);
+  background-size: 88px 88px;
+}
+
+.grid-paper-fine {
+  background-image:
+    linear-gradient(to right, rgba(23, 32, 28, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 32, 28, 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Тёплое свечение солнца за композицией. */
+.sunwash {
+  background-image: radial-gradient(
+    62% 52% at 78% 18%,
+    rgba(244, 185, 66, 0.16) 0%,
+    rgba(244, 185, 66, 0.05) 42%,
+    transparent 72%
+  );
+}
+
+/* ==========================================================================
+   Движение
+   ========================================================================== */
+
+@keyframes atlas-draw {
+  from {
+    stroke-dashoffset: var(--dash, 1000);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Печать
+   ========================================================================== */
+
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  header,
+  footer,
+  nav,
+  button,
+  [role='radiogroup'],
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  main {
+    padding-top: 0 !important;
+  }
+
+  .panel,
+  .panel-sunken {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .grid-paper,
+  .grid-paper-fine,
+  .sunwash {
+    background-image: none !important;
+  }
+
+  a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.72em;
+    color: #5c6a63 !important;
+  }
+
+  /* Открыт предпросмотр предложения — печатается только документ.
+     Слой вынесен порталом в body, поэтому правило короткое: скрыть всех
+     соседей, а сам слой распрямить из перекрытия в обычный поток. */
+  body:has(.offer-preview) > *:not(.offer-preview) {
+    display: none !important;
+  }
+
+  .offer-preview {
+    position: static !important;
+    display: block !important;
+    background: none !important;
+    overflow: visible !important;
+  }
+
+  .offer-preview > div {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .offer-sheet {
+    max-width: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Общее правило прячет шапки и подвалы сайта. У документа предложения свои
+     header и footer — это его собственные части, а не обвязка страницы. */
+  .offer-preview header,
+  .offer-preview footer {
+    display: block !important;
+  }
+
+  /* Домен магазина кириллический и в атрибуте лежит в punycode: печатать его
+     рядом со ссылкой бессмысленно — человеческое написание стоит в подвале. */
+  .offer-preview a[href^='http']::after {
+    content: none;
+  }
+}

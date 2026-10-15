@@ -1,0 +1,138 @@
+@startuml erd-target-catalog
+' Целевая схема, 3НФ. Часть 2: каталог оборудования.
+' Общие поля товара вынесены в products, специфика — в таблицы характеристик.
+' Рендер: node render.mjs erd-target-catalog
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1F3B57
+  ArrowColor #1F3B57
+  HeaderBackgroundColor #E8EEF4
+}
+skinparam class<<внешняя>> {
+  BackgroundColor #F5F5F5
+  BorderColor #9A9A9A
+  HeaderBackgroundColor #EDEDED
+}
+title Целевая схема (3НФ). Часть 2 — каталог оборудования
+
+entity "manufacturers" as makers {
+  * id : smallint <<PK>>
+  --
+  * name : varchar(120) <<UQ>>
+  country : varchar(60)
+}
+
+entity "products" as products {
+  * id : bigint <<PK>>
+  --
+  * kind : varchar(12)
+  * manufacturer_id : smallint <<FK manufacturers>>
+  * slug : varchar(160) <<UQ>>
+  * name : varchar(200)
+  * price_rub : numeric(12,2)
+  product_url : varchar(500)
+  image_url : varchar(500)
+  * is_active : boolean = true
+  * created_at : timestamptz
+  * updated_at : timestamptz
+  ..ограничения..
+  CHECK kind IN (panel, inverter, battery)
+  CHECK price_rub >= 0
+  UNIQUE (id, kind) — опора для составного FK
+  ..индексы..
+  ux_products_slug (slug)
+  ix_products_kind_active (kind, is_active)
+}
+
+entity "panel_specs" as panelspec {
+  * product_id : bigint <<PK, FK products>>
+  --
+  * kind : varchar(12) = panel
+  * power_w : integer
+  * efficiency_percent : numeric(5,2)
+  cell_type : varchar(60)
+  * width_mm : integer
+  * height_mm : integer
+  weight_kg : numeric(6,2)
+  voc_v : numeric(6,2)
+  vmp_v : numeric(6,2)
+  ..ограничения..
+  CHECK kind = panel
+  FK (product_id, kind) → products (id, kind)
+  CHECK power_w > 0
+  CHECK width_mm > 0 AND height_mm > 0
+}
+
+entity "inverter_specs" as invspec {
+  * product_id : bigint <<PK, FK products>>
+  --
+  * kind : varchar(12) = inverter
+  * type : varchar(12)
+  * power_w : integer
+  peak_power_w : integer
+  battery_voltage : smallint
+  mppt_count : smallint
+  max_pv_power_w : integer
+  charge_current_a : smallint
+  efficiency_percent : numeric(5,2)
+  ..ограничения..
+  CHECK kind = inverter
+  FK (product_id, kind) → products (id, kind)
+  CHECK type IN (on_grid, hybrid, off_grid)
+  CHECK battery_voltage IN (12, 24, 48)
+  ..индексы..
+  ix_inverter_specs_type (type)
+}
+
+entity "battery_specs" as batspec {
+  * product_id : bigint <<PK, FK products>>
+  --
+  * kind : varchar(12) = battery
+  * chemistry : varchar(12)
+  * capacity_ah : integer
+  * voltage : smallint
+  * dod : numeric(4,2)
+  cycles : integer
+  ..ограничения..
+  CHECK kind = battery
+  FK (product_id, kind) → products (id, kind)
+  CHECK chemistry IN (AGM, GEL, LiFePO4)
+  CHECK dod > 0 AND dod <= 1
+  CHECK voltage IN (12, 24, 48)
+  ..индексы..
+  ix_battery_specs_chemistry (chemistry)
+}
+
+entity "configuration_items" as items <<внешняя>> {
+  * configuration_id : uuid <<PK, FK>>
+  * product_id : bigint <<PK, FK products>>
+  --
+  см. erd-target-projects
+}
+
+entity "calculations" as calc <<внешняя>> {
+  * id : uuid <<PK>>
+  --
+  panel_product_id : bigint <<FK products>>
+  см. erd-target-projects
+}
+
+makers   ||--o{ products  : "выпускает"
+products ||--o| panelspec : "характеристики панели"
+products ||--o| invspec   : "характеристики инвертора"
+products ||--o| batspec   : "характеристики аккумулятора"
+products ||--o{ items     : "входит в комплекты"
+products ||--o{ calc      : "панель, под которую считали"
+
+note bottom of products
+  Площадь модуля и цена за ватт в таблице не хранятся:
+  это производные величины (площадь = ширина × высота,
+  цена за ватт = цена ÷ мощность). Хранить их значило бы
+  держать в базе значение, зависящее от других полей той же
+  строки, и получить расхождение при первом же изменении цены.
+end note
+@enduml

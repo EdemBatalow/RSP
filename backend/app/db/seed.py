@@ -1,0 +1,131 @@
+"""Создание таблиц и наполнение справочника стартовыми данными.
+
+Запуск:  python -m app.db.seed
+Повторный запуск безопасен: позиции сопоставляются по slug и обновляются, а не
+дублируются. Флаг --reset очищает справочник перед наполнением.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.data.catalog import BATTERIES, INVERTERS, PANELS, panel_efficiency
+from app.db.session import Base, SessionLocal, engine
+from app.models import Battery, Inverter, SolarPanel  # noqa: F401  — регистрация моделей
+from app.models import InsolationCache, Project, User  # noqa: F401
+
+
+def create_tables() -> None:
+    Base.metadata.create_all(bind=engine)
+
+
+def ensure_columns() -> None:
+    """Добавляет колонки, появившиеся в моделях после создания локальной базы.
+
+    `create_all` создаёт недостающие таблицы, но не меняет существующие: на уже
+    заполненном файле SQLite новое поле молча отсутствует, и любой запрос к
+    справочнику падает. Базовой миграции у проекта пока нет — Alembic ведёт
+    только PostgreSQL, — поэтому локальную схему подтягивает та же команда, что
+    и данные: `python -m app.db.seed`.
+    """
+    if not settings.is_sqlite:
+        return
+
+    expected = {
+        "solar_panels": {"image_url": "VARCHAR(500)"},
+        "inverters": {"image_url": "VARCHAR(500)"},
+        "batteries": {"image_url": "VARCHAR(500)"},
+    }
+
+    with engine.begin() as connection:
+        for table, columns in expected.items():
+            existing = {
+                row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")
+            }
+            for column, ddl in columns.items():
+                if column not in existing:
+                    connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+                    print(f"Схема: в {table} добавлена колонка {column}")
+
+
+def seed_panels(db: Session) -> tuple[int, int]:
+    created = updated = 0
+    for record in PANELS:
+        payload = dict(record)
+        payload["efficiency"] = panel_efficiency(
+            int(payload["power_w"]), int(payload["width_mm"]), int(payload["height_mm"])
+        )
+        existing = db.scalar(select(SolarPanel).where(SolarPanel.slug == payload["slug"]))
+        if existing is None:
+            db.add(SolarPanel(**payload))
+            created += 1
+        else:
+            for key, value in payload.items():
+                setattr(existing, key, value)
+            updated += 1
+    return created, updated
+
+
+def seed_inverters(db: Session) -> tuple[int, int]:
+    created = updated = 0
+    for record in INVERTERS:
+        existing = db.scalar(select(Inverter).where(Inverter.slug == record["slug"]))
+        if existing is None:
+            db.add(Inverter(**record))
+            created += 1
+        else:
+            for key, value in record.items():
+                setattr(existing, key, value)
+            updated += 1
+    return created, updated
+
+
+def seed_batteries(db: Session) -> tuple[int, int]:
+    created = updated = 0
+    for record in BATTERIES:
+        existing = db.scalar(select(Battery).where(Battery.slug == record["slug"]))
+        if existing is None:
+            db.add(Battery(**record))
+            created += 1
+        else:
+            for key, value in record.items():
+                setattr(existing, key, value)
+            updated += 1
+    return created, updated
+
+
+def reset_catalog(db: Session) -> None:
+    db.execute(delete(SolarPanel))
+    db.execute(delete(Inverter))
+    db.execute(delete(Battery))
+    db.commit()
+
+
+def run(reset: bool = False) -> None:
+    create_tables()
+    ensure_columns()
+    with SessionLocal() as db:
+        if reset:
+            reset_catalog(db)
+
+        panels = seed_panels(db)
+        inverters = seed_inverters(db)
+        batteries = seed_batteries(db)
+        db.commit()
+
+    print(f"Панели:       создано {panels[0]}, обновлено {panels[1]}")
+    print(f"Инверторы:    создано {inverters[0]}, обновлено {inverters[1]}")
+    print(f"Аккумуляторы: создано {batteries[0]}, обновлено {batteries[1]}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Наполнение справочника оборудования")
+    parser.add_argument("--reset", action="store_true", help="очистить справочник перед наполнением")
+    args = parser.parse_args()
+    run(reset=args.reset)
+    sys.exit(0)

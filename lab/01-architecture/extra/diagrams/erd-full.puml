@@ -1,0 +1,283 @@
+@startuml erd-full
+' Целевая схема базы данных SolarCalc Pro (3НФ) одной картинкой: все таблицы и поля.
+' Ограничения и индексы описаны в ARCHITECTURE.md.
+' Рендер: node render.mjs erd-full
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1F3B57
+  ArrowColor #1F3B57
+  HeaderBackgroundColor #E8EEF4
+}
+skinparam package {
+  BackgroundColor #FBFCFD
+  BorderColor #B9C6D2
+  FontColor #1F3B57
+}
+title Схема базы данных SolarCalc Pro (3НФ)
+
+package "Пользователи и доступ" {
+  entity "users" as users {
+    * id : uuid <<PK>>
+    --
+    * email : varchar(320) <<UQ>>
+    * hashed_password : varchar(255)
+    full_name : varchar(200)
+    * is_active : boolean
+    * created_at : timestamptz
+  }
+  entity "roles" as roles {
+    * id : smallint <<PK>>
+    --
+    * code : varchar(20) <<UQ>>
+    * title : varchar(60)
+  }
+  entity "user_roles" as user_roles {
+    * user_id : uuid <<PK, FK>>
+    * role_id : smallint <<PK, FK>>
+    --
+    * granted_at : timestamptz
+  }
+}
+
+package "Проект и расчёт" {
+  entity "projects" as projects {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * title : varchar(200)
+    region_id : smallint <<FK>>
+    * latitude : numeric(8,5)
+    * longitude : numeric(8,5)
+    * system_type : varchar(12)
+    * battery_chemistry : varchar(12)
+    * tariff_rub_kwh : numeric(8,2)
+    * autonomy_days : numeric(3,1)
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "project_monthly_load" as load {
+    * project_id : uuid <<PK, FK>>
+    * month : smallint <<PK>>
+    --
+    * consumption_kwh : numeric(9,2)
+  }
+  entity "project_appliances" as appliances {
+    * id : bigint <<PK>>
+    --
+    * project_id : uuid <<FK>>
+    preset_id : smallint <<FK>>
+    * name : varchar(120)
+    * power_w : integer
+    * hours_per_day : numeric(4,2)
+    * quantity : smallint
+  }
+  entity "roof_planes" as roof {
+    * id : bigint <<PK>>
+    --
+    * project_id : uuid <<FK>>
+    * label : varchar(60)
+    * azimuth_deg : numeric(5,1)
+    * tilt_deg : numeric(4,1)
+    * width_m : numeric(6,2)
+    * height_m : numeric(6,2)
+    * shading_percent : numeric(4,1)
+    * capacity_panels : integer
+    photo_url : varchar(500)
+    layout : jsonb
+  }
+  entity "calculations" as calc {
+    * id : uuid <<PK>>
+    --
+    * project_id : uuid <<FK>>
+    * computed_at : timestamptz
+    * engine_version : varchar(20)
+    * daily_consumption_kwh : numeric(9,2)
+    * peak_daily_kwh : numeric(9,2)
+    * design_month : smallint
+    * poa_design_kwh_m2 : numeric(6,3)
+    * performance_ratio : numeric(4,3)
+    * array_power_kw : numeric(8,3)
+    * panel_count : integer
+    panel_product_id : bigint <<FK>>
+    * inverter_power_kw : numeric(8,3)
+    * battery_nominal_kwh : numeric(8,2)
+    * annual_generation_kwh : numeric(10,1)
+  }
+  entity "calculation_monthly" as calcmonth {
+    * calculation_id : uuid <<PK, FK>>
+    * month : smallint <<PK>>
+    --
+    * poa_kwh_m2 : numeric(6,3)
+    * generation_kwh : numeric(9,2)
+    * consumption_kwh : numeric(9,2)
+  }
+  entity "configurations" as configs {
+    * id : uuid <<PK>>
+    --
+    * calculation_id : uuid <<FK>>
+    * key : varchar(16)
+    * title : varchar(80)
+    * is_recommended : boolean
+    * coverage_percent : numeric(5,2)
+    * autonomy_days : numeric(3,1)
+    * total_price_rub : numeric(12,2)
+  }
+  entity "configuration_items" as items {
+    * configuration_id : uuid <<PK, FK>>
+    * product_id : bigint <<PK, FK>>
+    --
+    * quantity : smallint
+    * unit_price_rub : numeric(12,2)
+  }
+  entity "offers" as offers {
+    * id : uuid <<PK>>
+    --
+    * configuration_id : uuid <<FK>>
+    * created_at : timestamptz
+    * valid_until : date
+    * total_price_rub : numeric(12,2)
+    * channel : varchar(8)
+    recipient_email : varchar(320)
+    public_token : char(43) <<UQ>>
+    delivered_at : timestamptz
+  }
+}
+
+package "Каталог оборудования" {
+  entity "manufacturers" as makers {
+    * id : smallint <<PK>>
+    --
+    * name : varchar(120) <<UQ>>
+    country : varchar(60)
+  }
+  entity "products" as products {
+    * id : bigint <<PK>>
+    --
+    * kind : varchar(12)
+    * manufacturer_id : smallint <<FK>>
+    * slug : varchar(160) <<UQ>>
+    * name : varchar(200)
+    * price_rub : numeric(12,2)
+    product_url : varchar(500)
+    image_url : varchar(500)
+    * is_active : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity "panel_specs" as panelspec {
+    * product_id : bigint <<PK, FK>>
+    --
+    * kind : varchar(12)
+    * power_w : integer
+    * efficiency_percent : numeric(5,2)
+    cell_type : varchar(60)
+    * width_mm : integer
+    * height_mm : integer
+    weight_kg : numeric(6,2)
+    voc_v : numeric(6,2)
+    vmp_v : numeric(6,2)
+  }
+  entity "inverter_specs" as invspec {
+    * product_id : bigint <<PK, FK>>
+    --
+    * kind : varchar(12)
+    * type : varchar(12)
+    * power_w : integer
+    peak_power_w : integer
+    battery_voltage : smallint
+    mppt_count : smallint
+    max_pv_power_w : integer
+    charge_current_a : smallint
+    efficiency_percent : numeric(5,2)
+  }
+  entity "battery_specs" as batspec {
+    * product_id : bigint <<PK, FK>>
+    --
+    * kind : varchar(12)
+    * chemistry : varchar(12)
+    * capacity_ah : integer
+    * voltage : smallint
+    * dod : numeric(4,2)
+    cycles : integer
+  }
+}
+
+package "Справочники и климат" {
+  entity "clearness_profiles" as profiles {
+    * id : smallint <<PK>>
+    --
+    * code : varchar(40) <<UQ>>
+    * reference_city : varchar(120)
+    * annual_ghi_kwh_m2 : numeric(6,1)
+    * source : varchar(40)
+  }
+  entity "clearness_months" as kt {
+    * profile_id : smallint <<PK, FK>>
+    * month : smallint <<PK>>
+    --
+    * kt : numeric(4,3)
+  }
+  entity "regions" as regions {
+    * id : smallint <<PK>>
+    --
+    * slug : varchar(60) <<UQ>>
+    * name : varchar(120)
+    * latitude : numeric(8,5)
+    * longitude : numeric(8,5)
+    * profile_id : smallint <<FK>>
+  }
+  entity "insolation_cache" as cache {
+    * id : bigint <<PK>>
+    --
+    * latitude : numeric(6,2)
+    * longitude : numeric(6,2)
+    * month : smallint
+    * avg_kwh_per_m2 : numeric(6,3)
+    * source : varchar(20)
+    * updated_at : timestamptz
+  }
+  entity "appliance_categories" as cats {
+    * id : smallint <<PK>>
+    --
+    * name : varchar(60) <<UQ>>
+    * sort_order : smallint
+  }
+  entity "appliance_presets" as presets {
+    * id : smallint <<PK>>
+    --
+    * slug : varchar(60) <<UQ>>
+    * name : varchar(120)
+    * category_id : smallint <<FK>>
+    * power_w : integer
+    * hours_per_day : numeric(4,2)
+    * surge_factor : numeric(4,2)
+  }
+}
+
+users    ||--o{ user_roles
+roles    ||--o{ user_roles
+users    ||--o{ projects
+regions  ||--o{ projects
+profiles ||--|{ kt
+profiles ||--o{ regions
+cats     ||--o{ presets
+presets  ||--o{ appliances
+projects ||--|{ load
+projects ||--o{ appliances
+projects ||--o{ roof
+projects ||--o{ calc
+calc     ||--|{ calcmonth
+calc     ||--o{ configs
+configs  ||--|{ items
+configs  ||--o{ offers
+makers   ||--o{ products
+products ||--o| panelspec
+products ||--o| invspec
+products ||--o| batspec
+products ||--o{ items
+products ||--o{ calc
+@enduml

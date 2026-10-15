@@ -1,0 +1,3276 @@
+openapi: 3.0.3
+info:
+  title: SolarCalc Pro API
+  description: Расчёт и проектирование солнечных электростанций. Все инженерные формулы выполняются на сервере.
+  version: 1.0.0
+paths:
+  /health:
+    get:
+      tags:
+      - Сервис
+      summary: Проверка доступности
+      description: Возвращает состояние сервиса для мониторинга и проверки контейнера.
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /api/v1/calculate:
+    post:
+      tags:
+      - Расчёт
+      summary: Основной расчёт системы
+      operationId: calculate_api_v1_calculate_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalculationRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalculationResponse'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/calculate/tilt:
+    post:
+      tags:
+      - Расчёт
+      summary: Оптимальный угол и потери
+      operationId: calculate_tilt_api_v1_calculate_tilt_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TiltRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TiltResponse'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/equipment/panels:
+    get:
+      tags:
+      - Оборудование
+      summary: Список панелей
+      operationId: list_panels_api_v1_equipment_panels_get
+      parameters:
+      - name: include_inactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Include Inactive
+      - name: min_power_w
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+          title: Min Power W
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SolarPanelOut'
+                title: Response List Panels Api V1 Equipment Panels Get
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/equipment/inverters:
+    get:
+      tags:
+      - Оборудование
+      summary: Список инверторов
+      operationId: list_inverters_api_v1_equipment_inverters_get
+      parameters:
+      - name: include_inactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Include Inactive
+      - name: type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: hybrid / off_grid / on_grid
+          title: Type
+        description: hybrid / off_grid / on_grid
+      - name: battery_voltage
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Battery Voltage
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/app__schemas__equipment__InverterOut'
+                title: Response List Inverters Api V1 Equipment Inverters Get
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/equipment/batteries:
+    get:
+      tags:
+      - Оборудование
+      summary: Список аккумуляторов
+      operationId: list_batteries_api_v1_equipment_batteries_get
+      parameters:
+      - name: include_inactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Include Inactive
+      - name: type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: AGM / GEL / LiFePO4
+          title: Type
+        description: AGM / GEL / LiFePO4
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/app__schemas__equipment__BatteryOut'
+                title: Response List Batteries Api V1 Equipment Batteries Get
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/equipment/select:
+    post:
+      tags:
+      - Оборудование
+      summary: Подбор оборудования под расчёт
+      operationId: select_kit_api_v1_equipment_select_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipmentSelectRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EquipmentSelectResponse'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/equipment/configurations:
+    post:
+      tags:
+      - Оборудование
+      summary: Готовые варианты комплектации под один и тот же дом
+      operationId: configurations_api_v1_equipment_configurations_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigurationsRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ConfigurationOut'
+                type: array
+                title: Response Configurations Api V1 Equipment Configurations Post
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/reference/regions:
+    get:
+      tags:
+      - Справочники
+      summary: Населённые пункты
+      operationId: list_regions_api_v1_reference_regions_get
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Search
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RegionOut'
+                title: Response List Regions Api V1 Reference Regions Get
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/reference/appliances:
+    get:
+      tags:
+      - Справочники
+      summary: Типовые приборы
+      operationId: list_appliances_api_v1_reference_appliances_get
+      parameters:
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppliancePresetOut'
+                title: Response List Appliances Api V1 Reference Appliances Get
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/reference/appliance-categories:
+    get:
+      tags:
+      - Справочники
+      summary: Категории приборов
+      operationId: list_appliance_categories_api_v1_reference_appliance_categories_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: string
+                type: array
+                title: Response List Appliance Categories Api V1 Reference Appliance Categories Get
+  /api/v1/reference/system-types:
+    get:
+      tags:
+      - Справочники
+      summary: Типы систем и их параметры
+      operationId: list_system_types_api_v1_reference_system_types_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: object
+                type: array
+                title: Response List System Types Api V1 Reference System Types Get
+  /api/v1/reference/battery-types:
+    get:
+      tags:
+      - Справочники
+      summary: Химия аккумуляторов
+      operationId: list_battery_types_api_v1_reference_battery_types_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  type: object
+                type: array
+                title: Response List Battery Types Api V1 Reference Battery Types Get
+  /api/v1/reference/azimuth-presets:
+    get:
+      tags:
+      - Справочники
+      summary: Пресеты ориентации ската
+      operationId: list_azimuth_presets_api_v1_reference_azimuth_presets_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: number
+                type: object
+                title: Response List Azimuth Presets Api V1 Reference Azimuth Presets Get
+  /api/v1/reference/insolation:
+    get:
+      tags:
+      - Справочники
+      summary: Инсоляция для точки
+      operationId: insolation_api_v1_reference_insolation_get
+      parameters:
+      - name: latitude
+        in: query
+        required: true
+        schema:
+          type: number
+          maximum: 85.0
+          minimum: -85.0
+          title: Latitude
+      - name: longitude
+        in: query
+        required: true
+        schema:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Longitude
+      - name: use_remote
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Use Remote
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Response Insolation Api V1 Reference Insolation Get
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/projects:
+    get:
+      tags:
+      - Проекты
+      summary: Список проектов
+      operationId: list_projects_api_v1_projects_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/ProjectSummary'
+                type: array
+                title: Response List Projects Api V1 Projects Get
+      security:
+      - HTTPBearer: []
+    post:
+      tags:
+      - Проекты
+      summary: Сохранить проект
+      operationId: create_project_api_v1_projects_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/projects/{project_id}:
+    get:
+      tags:
+      - Проекты
+      summary: Проект
+      operationId: get_project_api_v1_projects__project_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Project Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - Проекты
+      summary: Обновить проект
+      operationId: update_project_api_v1_projects__project_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Project Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Проекты
+      summary: Удалить проект
+      operationId: delete_project_api_v1_projects__project_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Project Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/projects/{project_id}/duplicate:
+    post:
+      tags:
+      - Проекты
+      summary: Дублировать проект
+      operationId: duplicate_project_api_v1_projects__project_id__duplicate_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Project Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Авторизация
+      summary: Регистрация
+      operationId: register_api_v1_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Авторизация
+      summary: Вход
+      operationId: login_api_v1_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserLogin'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/me:
+    get:
+      tags:
+      - Авторизация
+      summary: Текущий пользователь
+      operationId: me_api_v1_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/panels:
+    post:
+      tags:
+      - Админка
+      summary: Добавить панель
+      operationId: create_panel_api_v1_admin_panels_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolarPanelCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolarPanelOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/panels/{panel_id}:
+    patch:
+      tags:
+      - Админка
+      summary: Изменить панель
+      operationId: update_panel_api_v1_admin_panels__panel_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: panel_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Panel Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolarPanelUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SolarPanelOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Админка
+      summary: Удалить панель
+      operationId: delete_panel_api_v1_admin_panels__panel_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: panel_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Panel Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/inverters:
+    post:
+      tags:
+      - Админка
+      summary: Добавить инвертор
+      operationId: create_inverter_api_v1_admin_inverters_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InverterCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/app__schemas__equipment__InverterOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/inverters/{inverter_id}:
+    patch:
+      tags:
+      - Админка
+      summary: Изменить инвертор
+      operationId: update_inverter_api_v1_admin_inverters__inverter_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: inverter_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Inverter Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InverterUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/app__schemas__equipment__InverterOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Админка
+      summary: Удалить инвертор
+      operationId: delete_inverter_api_v1_admin_inverters__inverter_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: inverter_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Inverter Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/batteries:
+    post:
+      tags:
+      - Админка
+      summary: Добавить аккумулятор
+      operationId: create_battery_api_v1_admin_batteries_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatteryCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/app__schemas__equipment__BatteryOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/admin/batteries/{battery_id}:
+    patch:
+      tags:
+      - Админка
+      summary: Изменить аккумулятор
+      operationId: update_battery_api_v1_admin_batteries__battery_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: battery_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Battery Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatteryUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/app__schemas__equipment__BatteryOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - Админка
+      summary: Удалить аккумулятор
+      operationId: delete_battery_api_v1_admin_batteries__battery_id__delete
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: battery_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Battery Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/admin/stats:
+    get:
+      tags:
+      - Админка
+      summary: Сводка по справочнику и проектам
+      operationId: stats_api_v1_admin_stats_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: integer
+                type: object
+                title: Response Stats Api V1 Admin Stats Get
+      security:
+      - HTTPBearer: []
+components:
+  schemas:
+    AppliancePresetOut:
+      properties:
+        slug:
+          type: string
+          title: Slug
+        name:
+          type: string
+          title: Name
+        category:
+          type: string
+          title: Category
+        power_w:
+          type: integer
+          title: Power W
+        hours_per_day:
+          type: number
+          title: Hours Per Day
+        surge_factor:
+          type: number
+          title: Surge Factor
+      type: object
+      required:
+      - slug
+      - name
+      - category
+      - power_w
+      - hours_per_day
+      - surge_factor
+      title: AppliancePresetOut
+    ArrayOut:
+      properties:
+        required_power_kw:
+          type: number
+          title: Required Power Kw
+        power_kw:
+          type: number
+          title: Power Kw
+        panel_count:
+          type: integer
+          title: Panel Count
+        panel_power_w:
+          type: integer
+          title: Panel Power W
+        panel_area_m2:
+          type: number
+          title: Panel Area M2
+        area_m2:
+          type: number
+          title: Area M2
+      type: object
+      required:
+      - required_power_kw
+      - power_kw
+      - panel_count
+      - panel_power_w
+      - panel_area_m2
+      - area_m2
+      title: ArrayOut
+    BatteryCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        manufacturer:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Manufacturer
+        type:
+          type: string
+          enum:
+          - AGM
+          - GEL
+          - LiFePO4
+          title: Type
+        capacity_ah:
+          type: integer
+          maximum: 5000.0
+          exclusiveMinimum: 0.0
+          title: Capacity Ah
+        voltage:
+          type: integer
+          maximum: 1000.0
+          exclusiveMinimum: 0.0
+          title: Voltage
+        dod:
+          type: number
+          maximum: 1.0
+          exclusiveMinimum: 0.0
+          title: Dod
+        cycles:
+          anyOf:
+          - type: integer
+            maximum: 20000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Cycles
+        price:
+          type: number
+          minimum: 0.0
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        slug:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Slug
+      type: object
+      required:
+      - name
+      - manufacturer
+      - type
+      - capacity_ah
+      - voltage
+      - dod
+      - price
+      - slug
+      title: BatteryCreate
+    BatteryUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        manufacturer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Manufacturer
+        type:
+          anyOf:
+          - type: string
+            enum:
+            - AGM
+            - GEL
+            - LiFePO4
+          - type: 'null'
+          title: Type
+        capacity_ah:
+          anyOf:
+          - type: integer
+            maximum: 5000.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Capacity Ah
+        voltage:
+          anyOf:
+          - type: integer
+            maximum: 1000.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Voltage
+        dod:
+          anyOf:
+          - type: number
+            maximum: 1.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Dod
+        cycles:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Cycles
+        price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+      type: object
+      title: BatteryUpdate
+    BudgetOut:
+      properties:
+        panels:
+          type: number
+          title: Panels
+        inverter:
+          type: number
+          title: Inverter
+        batteries:
+          type: number
+          title: Batteries
+        mounting:
+          type: number
+          title: Mounting
+        wiring:
+          type: number
+          title: Wiring
+        equipment_total:
+          type: number
+          title: Equipment Total
+        installation:
+          type: number
+          title: Installation
+        total:
+          type: number
+          title: Total
+      type: object
+      required:
+      - panels
+      - inverter
+      - batteries
+      - mounting
+      - wiring
+      - equipment_total
+      - installation
+      - total
+      title: BudgetOut
+    CalculationRequest:
+      properties:
+        devices:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/DeviceIn'
+            type: array
+          - type: 'null'
+          title: Devices
+        manual_daily_kwh:
+          anyOf:
+          - type: number
+            maximum: 1000.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Manual Daily Kwh
+        monthly_consumption_kwh:
+          anyOf:
+          - items:
+              type: number
+            type: array
+          - type: 'null'
+          title: Monthly Consumption Kwh
+          description: 'Расход по месяцам из квитанций, кВт·ч: ровно 12 значений, январь → декабрь'
+        autonomy_days:
+          type: number
+          maximum: 7.0
+          minimum: 0.5
+          title: Autonomy Days
+          default: 2.0
+        system_type:
+          type: string
+          enum:
+          - off_grid
+          - hybrid
+          - on_grid
+          title: System Type
+          default: hybrid
+        battery_chemistry:
+          type: string
+          enum:
+          - AGM
+          - GEL
+          - LiFePO4
+          title: Battery Chemistry
+          default: AGM
+        region_slug:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Region Slug
+        latitude:
+          anyOf:
+          - type: number
+            maximum: 85.0
+            minimum: -85.0
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+            maximum: 180.0
+            minimum: -180.0
+          - type: 'null'
+          title: Longitude
+        roof:
+          $ref: '#/components/schemas/RoofIn'
+        panel_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Panel Id
+          description: Модель панели из справочника
+        panel_count_override:
+          anyOf:
+          - type: integer
+            maximum: 2000.0
+            minimum: 1.0
+          - type: 'null'
+          title: Panel Count Override
+          description: Количество панелей из редактора крыши
+        use_remote_insolation:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Use Remote Insolation
+          description: null — как настроено на сервере
+        tariff_rub_kwh:
+          type: number
+          maximum: 100.0
+          exclusiveMinimum: 0.0
+          title: Tariff Rub Kwh
+          description: Тариф на электроэнергию, ₽ за кВт·ч
+          default: 6.0
+      type: object
+      title: CalculationRequest
+    CalculationResponse:
+      properties:
+        system:
+          $ref: '#/components/schemas/SystemOut'
+        consumption:
+          $ref: '#/components/schemas/ConsumptionOut'
+        location:
+          $ref: '#/components/schemas/LocationOut'
+        tilt:
+          $ref: '#/components/schemas/TiltOut'
+        array:
+          $ref: '#/components/schemas/ArrayOut'
+        battery:
+          $ref: '#/components/schemas/app__schemas__calculator__BatteryOut'
+        inverter:
+          $ref: '#/components/schemas/app__schemas__calculator__InverterOut'
+        generation:
+          $ref: '#/components/schemas/GenerationOut'
+        budget:
+          $ref: '#/components/schemas/BudgetOut'
+        economics:
+          $ref: '#/components/schemas/EconomicsOut'
+        warnings:
+          items:
+            $ref: '#/components/schemas/WarningOut'
+          type: array
+          title: Warnings
+      type: object
+      required:
+      - system
+      - consumption
+      - location
+      - tilt
+      - array
+      - battery
+      - inverter
+      - generation
+      - budget
+      - economics
+      - warnings
+      title: CalculationResponse
+    CompatibilityCheckOut:
+      properties:
+        key:
+          type: string
+          title: Key
+        label:
+          type: string
+          title: Label
+        level:
+          type: string
+          enum:
+          - ok
+          - warn
+          - fail
+          title: Level
+        ok:
+          type: boolean
+          title: Ok
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - key
+      - label
+      - level
+      - ok
+      - detail
+      title: CompatibilityCheckOut
+    ConfigurationMetricsOut:
+      properties:
+        array_power_kw:
+          type: number
+          title: Array Power Kw
+        panel_count:
+          type: integer
+          title: Panel Count
+        panel_power_w:
+          type: integer
+          title: Panel Power W
+        area_m2:
+          type: number
+          title: Area M2
+        annual_generation_kwh:
+          type: number
+          title: Annual Generation Kwh
+        coverage_percent:
+          type: number
+          title: Coverage Percent
+        worst_month:
+          type: integer
+          title: Worst Month
+        worst_month_coverage_percent:
+          type: number
+          title: Worst Month Coverage Percent
+        battery_nominal_kwh:
+          type: number
+          title: Battery Nominal Kwh
+        autonomy_days:
+          type: number
+          title: Autonomy Days
+        inverter_power_kw:
+          type: number
+          title: Inverter Power Kw
+        system_type:
+          type: string
+          title: System Type
+        system_label:
+          type: string
+          title: System Label
+        total_price:
+          type: number
+          title: Total Price
+        payback_years:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Payback Years
+        annual_savings_rub:
+          type: number
+          title: Annual Savings Rub
+        monthly_generation_kwh:
+          items:
+            type: number
+          type: array
+          title: Monthly Generation Kwh
+        monthly_consumption_kwh:
+          items:
+            type: number
+          type: array
+          title: Monthly Consumption Kwh
+      type: object
+      required:
+      - array_power_kw
+      - panel_count
+      - panel_power_w
+      - area_m2
+      - annual_generation_kwh
+      - coverage_percent
+      - worst_month
+      - worst_month_coverage_percent
+      - battery_nominal_kwh
+      - autonomy_days
+      - inverter_power_kw
+      - system_type
+      - system_label
+      - total_price
+      - payback_years
+      - annual_savings_rub
+      - monthly_generation_kwh
+      - monthly_consumption_kwh
+      title: ConfigurationMetricsOut
+    ConfigurationOut:
+      properties:
+        key:
+          type: string
+          title: Key
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+        recommended:
+          type: boolean
+          title: Recommended
+        metrics:
+          $ref: '#/components/schemas/ConfigurationMetricsOut'
+        selection:
+          $ref: '#/components/schemas/EquipmentSelectResponse'
+        reasons:
+          items:
+            type: string
+          type: array
+          title: Reasons
+        compatibility:
+          items:
+            $ref: '#/components/schemas/CompatibilityCheckOut'
+          type: array
+          title: Compatibility
+        warnings:
+          items:
+            additionalProperties:
+              type: string
+            type: object
+          type: array
+          title: Warnings
+      type: object
+      required:
+      - key
+      - title
+      - summary
+      - recommended
+      - metrics
+      - selection
+      - reasons
+      - compatibility
+      - warnings
+      title: ConfigurationOut
+    ConfigurationsRequest:
+      properties:
+        calculation:
+          $ref: '#/components/schemas/CalculationRequest'
+        roof_capacity_panels:
+          anyOf:
+          - type: integer
+            maximum: 2000.0
+            minimum: 1.0
+          - type: 'null'
+          title: Roof Capacity Panels
+          description: Сколько посадочных мест на скате нашёл редактор раскладки
+        panel_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Panel Id
+        inverter_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Inverter Id
+        battery_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Battery Id
+      type: object
+      required:
+      - calculation
+      title: ConfigurationsRequest
+      description: Те же исходные данные, что и у расчёта, плюс то, что известно о крыше.
+    ConsumptionBreakdownOut:
+      properties:
+        name:
+          type: string
+          title: Name
+        power_w:
+          type: number
+          title: Power W
+        hours_per_day:
+          type: number
+          title: Hours Per Day
+        quantity:
+          type: integer
+          title: Quantity
+        daily_kwh:
+          type: number
+          title: Daily Kwh
+        share:
+          type: number
+          title: Share
+      type: object
+      required:
+      - name
+      - power_w
+      - hours_per_day
+      - quantity
+      - daily_kwh
+      - share
+      title: ConsumptionBreakdownOut
+    ConsumptionOut:
+      properties:
+        daily_kwh:
+          type: number
+          title: Daily Kwh
+        monthly_kwh:
+          type: number
+          title: Monthly Kwh
+        annual_kwh:
+          type: number
+          title: Annual Kwh
+        peak_load_w:
+          type: number
+          title: Peak Load W
+        surge_load_w:
+          type: number
+          title: Surge Load W
+        connected_load_w:
+          type: number
+          title: Connected Load W
+        breakdown:
+          items:
+            $ref: '#/components/schemas/ConsumptionBreakdownOut'
+          type: array
+          title: Breakdown
+        monthly_profile_kwh:
+          items:
+            type: number
+          type: array
+          title: Monthly Profile Kwh
+        peak_daily_kwh:
+          type: number
+          title: Peak Daily Kwh
+      type: object
+      required:
+      - daily_kwh
+      - monthly_kwh
+      - annual_kwh
+      - peak_load_w
+      - surge_load_w
+      - connected_load_w
+      - breakdown
+      - monthly_profile_kwh
+      - peak_daily_kwh
+      title: ConsumptionOut
+    DeviceIn:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Name
+        power_w:
+          type: number
+          maximum: 30000.0
+          exclusiveMinimum: 0.0
+          title: Power W
+          description: Потребляемая мощность, Вт
+        hours_per_day:
+          type: number
+          maximum: 24.0
+          exclusiveMinimum: 0.0
+          title: Hours Per Day
+          description: Часов работы в сутки
+        quantity:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Quantity
+          default: 1
+        surge_factor:
+          type: number
+          maximum: 10.0
+          minimum: 1.0
+          title: Surge Factor
+          description: Кратность пускового тока
+          default: 1.0
+      type: object
+      required:
+      - name
+      - power_w
+      - hours_per_day
+      title: DeviceIn
+    EconomicsOut:
+      properties:
+        tariff_rub_kwh:
+          type: number
+          title: Tariff Rub Kwh
+        self_consumed_kwh:
+          type: number
+          title: Self Consumed Kwh
+        surplus_kwh:
+          type: number
+          title: Surplus Kwh
+        annual_savings_rub:
+          type: number
+          title: Annual Savings Rub
+        payback_years:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Payback Years
+        lifetime_years:
+          type: integer
+          title: Lifetime Years
+        lifetime_savings_rub:
+          type: number
+          title: Lifetime Savings Rub
+        lifetime_profit_rub:
+          type: number
+          title: Lifetime Profit Rub
+        lcoe_rub_kwh:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Lcoe Rub Kwh
+      type: object
+      required:
+      - tariff_rub_kwh
+      - self_consumed_kwh
+      - surplus_kwh
+      - annual_savings_rub
+      - payback_years
+      - lifetime_years
+      - lifetime_savings_rub
+      - lifetime_profit_rub
+      - lcoe_rub_kwh
+      title: EconomicsOut
+    EquipmentSelectRequest:
+      properties:
+        pv_power_kw:
+          type: number
+          maximum: 1000.0
+          exclusiveMinimum: 0.0
+          title: Pv Power Kw
+        battery_usable_kwh:
+          type: number
+          maximum: 5000.0
+          minimum: 0.0
+          title: Battery Usable Kwh
+          description: Полезная энергия, которую блок отдаёт нагрузке
+          default: 0.0
+        inverter_power_kw:
+          type: number
+          maximum: 500.0
+          exclusiveMinimum: 0.0
+          title: Inverter Power Kw
+        surge_power_kw:
+          type: number
+          maximum: 1000.0
+          minimum: 0.0
+          title: Surge Power Kw
+          default: 0.0
+        system_type:
+          type: string
+          enum:
+          - hybrid
+          - off_grid
+          - on_grid
+          title: System Type
+          default: hybrid
+        system_voltage:
+          type: integer
+          maximum: 800.0
+          minimum: 12.0
+          title: System Voltage
+          default: 48
+        chemistry:
+          anyOf:
+          - type: string
+            enum:
+            - AGM
+            - GEL
+            - LiFePO4
+          - type: 'null'
+          title: Chemistry
+        panel_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Panel Id
+        inverter_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Inverter Id
+        battery_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Battery Id
+      type: object
+      required:
+      - pv_power_kw
+      - inverter_power_kw
+      title: EquipmentSelectRequest
+    EquipmentSelectResponse:
+      properties:
+        panels:
+          anyOf:
+          - $ref: '#/components/schemas/SelectedPanelOut'
+          - type: 'null'
+        inverter:
+          anyOf:
+          - $ref: '#/components/schemas/SelectedInverterOut'
+          - type: 'null'
+        batteries:
+          anyOf:
+          - $ref: '#/components/schemas/SelectedBatteryOut'
+          - type: 'null'
+        missing:
+          items:
+            type: string
+          type: array
+          title: Missing
+        system_voltage:
+          type: integer
+          title: System Voltage
+        chemistry_requested:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Chemistry Requested
+        chemistry_delivered:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Chemistry Delivered
+        battery_usable_required_kwh:
+          type: number
+          title: Battery Usable Required Kwh
+        totals:
+          $ref: '#/components/schemas/SelectionTotalsOut'
+      type: object
+      required:
+      - panels
+      - inverter
+      - batteries
+      - missing
+      - system_voltage
+      - chemistry_requested
+      - chemistry_delivered
+      - battery_usable_required_kwh
+      - totals
+      title: EquipmentSelectResponse
+    GenerationOut:
+      properties:
+        monthly_kwh:
+          items:
+            type: number
+          type: array
+          title: Monthly Kwh
+        annual_kwh:
+          type: number
+          title: Annual Kwh
+        monthly_consumption_kwh:
+          items:
+            type: number
+          type: array
+          title: Monthly Consumption Kwh
+        coverage_percent:
+          type: number
+          title: Coverage Percent
+        worst_month:
+          type: integer
+          title: Worst Month
+        worst_month_coverage_percent:
+          type: number
+          title: Worst Month Coverage Percent
+        specific_yield:
+          type: number
+          title: Specific Yield
+      type: object
+      required:
+      - monthly_kwh
+      - annual_kwh
+      - monthly_consumption_kwh
+      - coverage_percent
+      - worst_month
+      - worst_month_coverage_percent
+      - specific_yield
+      title: GenerationOut
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          const: ok
+          title: Status
+        service:
+          type: string
+          title: Service
+        version:
+          type: string
+          title: Version
+        uptime_seconds:
+          type: number
+          minimum: 0.0
+          title: Uptime Seconds
+        database:
+          type: string
+          enum:
+          - sqlite
+          - postgresql
+          title: Database
+      type: object
+      required:
+      - status
+      - service
+      - version
+      - uptime_seconds
+      - database
+      title: HealthResponse
+    InverterCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        manufacturer:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Manufacturer
+        type:
+          type: string
+          enum:
+          - hybrid
+          - off_grid
+          - on_grid
+          title: Type
+        power_w:
+          type: integer
+          maximum: 100000.0
+          exclusiveMinimum: 0.0
+          title: Power W
+        peak_power_w:
+          anyOf:
+          - type: integer
+            maximum: 300000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Peak Power W
+        battery_voltage:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Battery Voltage
+        mppt_count:
+          anyOf:
+          - type: integer
+            maximum: 12.0
+            minimum: 0.0
+          - type: 'null'
+          title: Mppt Count
+        max_pv_power_w:
+          anyOf:
+          - type: integer
+            maximum: 200000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Max Pv Power W
+        charge_current_a:
+          anyOf:
+          - type: integer
+            maximum: 1000.0
+            minimum: 0.0
+          - type: 'null'
+          title: Charge Current A
+        efficiency:
+          anyOf:
+          - type: number
+            maximum: 100.0
+            minimum: 0.0
+          - type: 'null'
+          title: Efficiency
+        price:
+          type: number
+          minimum: 0.0
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        slug:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Slug
+      type: object
+      required:
+      - name
+      - manufacturer
+      - type
+      - power_w
+      - price
+      - slug
+      title: InverterCreate
+    InverterUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        manufacturer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Manufacturer
+        type:
+          anyOf:
+          - type: string
+            enum:
+            - hybrid
+            - off_grid
+            - on_grid
+          - type: 'null'
+          title: Type
+        power_w:
+          anyOf:
+          - type: integer
+            maximum: 100000.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Power W
+        peak_power_w:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Peak Power W
+        battery_voltage:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Battery Voltage
+        mppt_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mppt Count
+        max_pv_power_w:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Pv Power W
+        charge_current_a:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Charge Current A
+        efficiency:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Efficiency
+        price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+      type: object
+      title: InverterUpdate
+    LocationOut:
+      properties:
+        latitude:
+          type: number
+          title: Latitude
+        longitude:
+          type: number
+          title: Longitude
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        insolation_source:
+          type: string
+          title: Insolation Source
+        monthly_ghi:
+          items:
+            type: number
+          type: array
+          title: Monthly Ghi
+        annual_ghi:
+          type: number
+          title: Annual Ghi
+      type: object
+      required:
+      - latitude
+      - longitude
+      - name
+      - insolation_source
+      - monthly_ghi
+      - annual_ghi
+      title: LocationOut
+    ProjectCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+          default: Новый расчёт
+        input_data:
+          type: object
+          title: Input Data
+        calculation_result:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Calculation Result
+        equipment_selection:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Equipment Selection
+        roof_layout:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Roof Layout
+      type: object
+      title: ProjectCreate
+    ProjectOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        input_data:
+          type: object
+          title: Input Data
+        calculation_result:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Calculation Result
+        equipment_selection:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Equipment Selection
+        roof_layout:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Roof Layout
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - title
+      - input_data
+      - calculation_result
+      - equipment_selection
+      - roof_layout
+      - created_at
+      - updated_at
+      title: ProjectOut
+    ProjectSummary:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        array_power_kw:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Array Power Kw
+        battery_nominal_kwh:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Battery Nominal Kwh
+        annual_generation_kwh:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Annual Generation Kwh
+        total_budget:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Total Budget
+      type: object
+      required:
+      - id
+      - title
+      - created_at
+      - updated_at
+      title: ProjectSummary
+    ProjectUpdate:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Title
+        input_data:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Input Data
+        calculation_result:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Calculation Result
+        equipment_selection:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Equipment Selection
+        roof_layout:
+          anyOf:
+          - type: object
+          - type: 'null'
+          title: Roof Layout
+      type: object
+      title: ProjectUpdate
+    RegionOut:
+      properties:
+        slug:
+          type: string
+          title: Slug
+        name:
+          type: string
+          title: Name
+        area:
+          type: string
+          title: Area
+        latitude:
+          type: number
+          title: Latitude
+        longitude:
+          type: number
+          title: Longitude
+      type: object
+      required:
+      - slug
+      - name
+      - area
+      - latitude
+      - longitude
+      title: RegionOut
+    RoofIn:
+      properties:
+        azimuth:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Azimuth
+          description: 0 — юг, отрицательные — восток, положительные — запад
+          default: 0.0
+        tilt:
+          anyOf:
+          - type: number
+            maximum: 90.0
+            minimum: 0.0
+          - type: 'null'
+          title: Tilt
+          description: null — использовать оптимальный
+      type: object
+      title: RoofIn
+    SelectedBatteryOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        manufacturer:
+          type: string
+          title: Manufacturer
+        type:
+          type: string
+          title: Type
+        capacity_ah:
+          type: integer
+          title: Capacity Ah
+        voltage:
+          type: integer
+          title: Voltage
+        dod:
+          type: number
+          title: Dod
+        nominal_kwh:
+          type: number
+          title: Nominal Kwh
+        usable_kwh:
+          type: number
+          title: Usable Kwh
+        price:
+          type: number
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        quantity:
+          type: integer
+          title: Quantity
+        total_price:
+          type: number
+          title: Total Price
+        series:
+          type: integer
+          title: Series
+        strings:
+          type: integer
+          title: Strings
+        total_nominal_kwh:
+          type: number
+          title: Total Nominal Kwh
+        total_usable_kwh:
+          type: number
+          title: Total Usable Kwh
+        energy_to_load_kwh:
+          type: number
+          title: Energy To Load Kwh
+      type: object
+      required:
+      - id
+      - name
+      - manufacturer
+      - type
+      - capacity_ah
+      - voltage
+      - dod
+      - nominal_kwh
+      - usable_kwh
+      - price
+      - product_url
+      - image_url
+      - quantity
+      - total_price
+      - series
+      - strings
+      - total_nominal_kwh
+      - total_usable_kwh
+      - energy_to_load_kwh
+      title: SelectedBatteryOut
+    SelectedInverterOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        manufacturer:
+          type: string
+          title: Manufacturer
+        type:
+          type: string
+          title: Type
+        power_w:
+          type: integer
+          title: Power W
+        peak_power_w:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Peak Power W
+        battery_voltage:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Battery Voltage
+        mppt_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mppt Count
+        max_pv_power_w:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Pv Power W
+        price:
+          type: number
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        quantity:
+          type: integer
+          title: Quantity
+        total_price:
+          type: number
+          title: Total Price
+        total_power_kw:
+          type: number
+          title: Total Power Kw
+      type: object
+      required:
+      - id
+      - name
+      - manufacturer
+      - type
+      - power_w
+      - peak_power_w
+      - battery_voltage
+      - mppt_count
+      - max_pv_power_w
+      - price
+      - product_url
+      - image_url
+      - quantity
+      - total_price
+      - total_power_kw
+      title: SelectedInverterOut
+    SelectedPanelOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        manufacturer:
+          type: string
+          title: Manufacturer
+        power_w:
+          type: integer
+          title: Power W
+        efficiency:
+          type: number
+          title: Efficiency
+        width_mm:
+          type: integer
+          title: Width Mm
+        height_mm:
+          type: integer
+          title: Height Mm
+        area_m2:
+          type: number
+          title: Area M2
+        price:
+          type: number
+          title: Price
+        price_per_watt:
+          type: number
+          title: Price Per Watt
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        quantity:
+          type: integer
+          title: Quantity
+        total_price:
+          type: number
+          title: Total Price
+        total_power_kw:
+          type: number
+          title: Total Power Kw
+        total_area_m2:
+          type: number
+          title: Total Area M2
+      type: object
+      required:
+      - id
+      - name
+      - manufacturer
+      - power_w
+      - efficiency
+      - width_mm
+      - height_mm
+      - area_m2
+      - price
+      - price_per_watt
+      - product_url
+      - image_url
+      - quantity
+      - total_price
+      - total_power_kw
+      - total_area_m2
+      title: SelectedPanelOut
+    SelectionTotalsOut:
+      properties:
+        equipment:
+          type: number
+          title: Equipment
+        mounting:
+          type: number
+          title: Mounting
+        wiring:
+          type: number
+          title: Wiring
+        installation:
+          type: number
+          title: Installation
+        total:
+          type: number
+          title: Total
+      type: object
+      required:
+      - equipment
+      - mounting
+      - wiring
+      - installation
+      - total
+      title: SelectionTotalsOut
+    SolarPanelCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        manufacturer:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Manufacturer
+        power_w:
+          type: integer
+          maximum: 1500.0
+          exclusiveMinimum: 0.0
+          title: Power W
+        width_mm:
+          type: integer
+          maximum: 3000.0
+          exclusiveMinimum: 0.0
+          title: Width Mm
+        height_mm:
+          type: integer
+          maximum: 3000.0
+          exclusiveMinimum: 0.0
+          title: Height Mm
+        cell_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cell Type
+        weight_kg:
+          anyOf:
+          - type: number
+            maximum: 200.0
+            minimum: 0.0
+          - type: 'null'
+          title: Weight Kg
+        price:
+          type: number
+          minimum: 0.0
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          type: boolean
+          title: Is Active
+          default: true
+        slug:
+          type: string
+          maxLength: 160
+          minLength: 1
+          title: Slug
+      type: object
+      required:
+      - name
+      - manufacturer
+      - power_w
+      - width_mm
+      - height_mm
+      - price
+      - slug
+      title: SolarPanelCreate
+    SolarPanelOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        slug:
+          type: string
+          title: Slug
+        name:
+          type: string
+          title: Name
+        manufacturer:
+          type: string
+          title: Manufacturer
+        power_w:
+          type: integer
+          title: Power W
+        efficiency:
+          type: number
+          title: Efficiency
+        cell_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cell Type
+        width_mm:
+          type: integer
+          title: Width Mm
+        height_mm:
+          type: integer
+          title: Height Mm
+        weight_kg:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Weight Kg
+        price:
+          type: number
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          type: boolean
+          title: Is Active
+        area_m2:
+          type: number
+          title: Area M2
+        price_per_watt:
+          type: number
+          title: Price Per Watt
+      type: object
+      required:
+      - id
+      - slug
+      - name
+      - manufacturer
+      - power_w
+      - efficiency
+      - cell_type
+      - width_mm
+      - height_mm
+      - weight_kg
+      - price
+      - product_url
+      - image_url
+      - is_active
+      - area_m2
+      - price_per_watt
+      title: SolarPanelOut
+    SolarPanelUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        manufacturer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Manufacturer
+        power_w:
+          anyOf:
+          - type: integer
+            maximum: 1500.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Power W
+        width_mm:
+          anyOf:
+          - type: integer
+            maximum: 3000.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Width Mm
+        height_mm:
+          anyOf:
+          - type: integer
+            maximum: 3000.0
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Height Mm
+        cell_type:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cell Type
+        weight_kg:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Weight Kg
+        price:
+          anyOf:
+          - type: number
+            minimum: 0.0
+          - type: 'null'
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Active
+      type: object
+      title: SolarPanelUpdate
+    SystemOut:
+      properties:
+        type:
+          type: string
+          title: Type
+        label:
+          type: string
+          title: Label
+        performance_ratio:
+          type: number
+          title: Performance Ratio
+        sizing_strategy:
+          type: string
+          title: Sizing Strategy
+        design_month:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Design Month
+        design_insolation:
+          type: number
+          title: Design Insolation
+      type: object
+      required:
+      - type
+      - label
+      - performance_ratio
+      - sizing_strategy
+      - design_month
+      - design_insolation
+      title: SystemOut
+    TiltOut:
+      properties:
+        optimal_year:
+          type: number
+          title: Optimal Year
+        optimal_winter:
+          type: number
+          title: Optimal Winter
+        optimal_summer:
+          type: number
+          title: Optimal Summer
+        used_tilt:
+          type: number
+          title: Used Tilt
+        azimuth:
+          type: number
+          title: Azimuth
+        loss_percent:
+          type: number
+          title: Loss Percent
+        poa_annual_kwh_m2:
+          type: number
+          title: Poa Annual Kwh M2
+        poa_optimal_kwh_m2:
+          type: number
+          title: Poa Optimal Kwh M2
+        monthly_poa:
+          items:
+            type: number
+          type: array
+          title: Monthly Poa
+      type: object
+      required:
+      - optimal_year
+      - optimal_winter
+      - optimal_summer
+      - used_tilt
+      - azimuth
+      - loss_percent
+      - poa_annual_kwh_m2
+      - poa_optimal_kwh_m2
+      - monthly_poa
+      title: TiltOut
+    TiltRequest:
+      properties:
+        latitude:
+          anyOf:
+          - type: number
+            maximum: 85.0
+            minimum: -85.0
+          - type: 'null'
+          title: Latitude
+        longitude:
+          anyOf:
+          - type: number
+            maximum: 180.0
+            minimum: -180.0
+          - type: 'null'
+          title: Longitude
+        region_slug:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Region Slug
+        tilt:
+          anyOf:
+          - type: number
+            maximum: 90.0
+            minimum: 0.0
+          - type: 'null'
+          title: Tilt
+        azimuth:
+          type: number
+          maximum: 180.0
+          minimum: -180.0
+          title: Azimuth
+          default: 0.0
+        use_remote_insolation:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Use Remote Insolation
+      type: object
+      title: TiltRequest
+    TiltResponse:
+      properties:
+        latitude:
+          type: number
+          title: Latitude
+        longitude:
+          type: number
+          title: Longitude
+        location_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Location Name
+        insolation_source:
+          type: string
+          title: Insolation Source
+        optimal_year:
+          type: number
+          title: Optimal Year
+        optimal_winter:
+          type: number
+          title: Optimal Winter
+        optimal_summer:
+          type: number
+          title: Optimal Summer
+        used_tilt:
+          type: number
+          title: Used Tilt
+        azimuth:
+          type: number
+          title: Azimuth
+        loss_percent:
+          type: number
+          title: Loss Percent
+        poa_annual_kwh_m2:
+          type: number
+          title: Poa Annual Kwh M2
+        poa_optimal_kwh_m2:
+          type: number
+          title: Poa Optimal Kwh M2
+        monthly_poa:
+          items:
+            type: number
+          type: array
+          title: Monthly Poa
+        monthly_ghi:
+          items:
+            type: number
+          type: array
+          title: Monthly Ghi
+        annual_ghi:
+          type: number
+          title: Annual Ghi
+      type: object
+      required:
+      - latitude
+      - longitude
+      - location_name
+      - insolation_source
+      - optimal_year
+      - optimal_winter
+      - optimal_summer
+      - used_tilt
+      - azimuth
+      - loss_percent
+      - poa_annual_kwh_m2
+      - poa_optimal_kwh_m2
+      - monthly_poa
+      - monthly_ghi
+      - annual_ghi
+      title: TiltResponse
+    Token:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: bearer
+        user:
+          $ref: '#/components/schemas/UserOut'
+      type: object
+      required:
+      - access_token
+      - user
+      title: Token
+    UserCreate:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+        full_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Full Name
+      type: object
+      required:
+      - email
+      - password
+      title: UserCreate
+    UserLogin:
+      properties:
+        email:
+          type: string
+          format: email
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+      type: object
+      required:
+      - email
+      - password
+      title: UserLogin
+    UserOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        email:
+          type: string
+          format: email
+          title: Email
+        full_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Full Name
+        is_admin:
+          type: boolean
+          title: Is Admin
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - email
+      - full_name
+      - is_admin
+      - created_at
+      title: UserOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    WarningOut:
+      properties:
+        level:
+          type: string
+          title: Level
+        text:
+          type: string
+          title: Text
+      type: object
+      required:
+      - level
+      - text
+      title: WarningOut
+    app__schemas__calculator__BatteryOut:
+      properties:
+        required:
+          type: boolean
+          title: Required
+        chemistry:
+          type: string
+          title: Chemistry
+        usable_kwh:
+          type: number
+          title: Usable Kwh
+        nominal_kwh:
+          type: number
+          title: Nominal Kwh
+        capacity_ah:
+          type: number
+          title: Capacity Ah
+        system_voltage:
+          type: integer
+          title: System Voltage
+        dod:
+          type: number
+          title: Dod
+        round_trip_efficiency:
+          type: number
+          title: Round Trip Efficiency
+        autonomy_days:
+          type: number
+          title: Autonomy Days
+        module_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Module Count
+        module_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Module Name
+        module_nominal_kwh:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Module Nominal Kwh
+        bank_nominal_kwh:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Bank Nominal Kwh
+      type: object
+      required:
+      - required
+      - chemistry
+      - usable_kwh
+      - nominal_kwh
+      - capacity_ah
+      - system_voltage
+      - dod
+      - round_trip_efficiency
+      - autonomy_days
+      title: BatteryOut
+    app__schemas__calculator__InverterOut:
+      properties:
+        power_kw:
+          type: number
+          title: Power Kw
+        peak_power_kw:
+          type: number
+          title: Peak Power Kw
+        type:
+          type: string
+          title: Type
+        battery_voltage:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Battery Voltage
+      type: object
+      required:
+      - power_kw
+      - peak_power_kw
+      - type
+      - battery_voltage
+      title: InverterOut
+    app__schemas__equipment__BatteryOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        slug:
+          type: string
+          title: Slug
+        name:
+          type: string
+          title: Name
+        manufacturer:
+          type: string
+          title: Manufacturer
+        type:
+          type: string
+          title: Type
+        capacity_ah:
+          type: integer
+          title: Capacity Ah
+        voltage:
+          type: integer
+          title: Voltage
+        dod:
+          type: number
+          title: Dod
+        cycles:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Cycles
+        price:
+          type: number
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          type: boolean
+          title: Is Active
+        nominal_kwh:
+          type: number
+          title: Nominal Kwh
+        usable_kwh:
+          type: number
+          title: Usable Kwh
+      type: object
+      required:
+      - id
+      - slug
+      - name
+      - manufacturer
+      - type
+      - capacity_ah
+      - voltage
+      - dod
+      - cycles
+      - price
+      - product_url
+      - image_url
+      - is_active
+      - nominal_kwh
+      - usable_kwh
+      title: BatteryOut
+    app__schemas__equipment__InverterOut:
+      properties:
+        id:
+          type: integer
+          title: Id
+        slug:
+          type: string
+          title: Slug
+        name:
+          type: string
+          title: Name
+        manufacturer:
+          type: string
+          title: Manufacturer
+        type:
+          type: string
+          title: Type
+        power_w:
+          type: integer
+          title: Power W
+        peak_power_w:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Peak Power W
+        battery_voltage:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Battery Voltage
+        mppt_count:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Mppt Count
+        max_pv_power_w:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Max Pv Power W
+        charge_current_a:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Charge Current A
+        efficiency:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Efficiency
+        price:
+          type: number
+          title: Price
+        product_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Product Url
+        image_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Image Url
+        is_active:
+          type: boolean
+          title: Is Active
+      type: object
+      required:
+      - id
+      - slug
+      - name
+      - manufacturer
+      - type
+      - power_w
+      - peak_power_w
+      - battery_voltage
+      - mppt_count
+      - max_pv_power_w
+      - charge_current_a
+      - efficiency
+      - price
+      - product_url
+      - image_url
+      - is_active
+      title: InverterOut
+    ErrorResponse:
+      type: object
+      required:
+      - detail
+      properties:
+        detail:
+          type: string
+          description: Человеко-читаемое описание ошибки
+        errors:
+          type: array
+          description: Детали ошибок валидации полей
+          items:
+            type: object
+            additionalProperties: true
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer

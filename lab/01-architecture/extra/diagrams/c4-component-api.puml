@@ -1,0 +1,50 @@
+@startuml c4-component-api
+' Уровень 3 модели C4 — компоненты контейнера Backend API.
+' Показывает внутреннее устройство одного контейнера: слои и их зависимости.
+' Стрелка всегда направлена внутрь — от эндпоинта к расчёту и хранилищу,
+' обратной зависимости расчётного ядра от FastAPI нет.
+' Рендер: node render.mjs c4-component-api
+
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+title Уровень 3. Компоненты контейнера Backend API
+
+Container(spa, "Клиент в браузере", "React 19", "Сценарий расчёта и админка")
+
+Container_Boundary(api, "Backend API — FastAPI") {
+  Component(routers, "Слой эндпоинтов", "app.api.v1: calculator, equipment, projects, auth, reference, admin", "Разбирает запрос, проверяет права, вызывает сервисы, отдаёт схемы Pydantic. Арифметики не содержит")
+  Component(schemas, "Схемы ввода и вывода", "app.schemas, Pydantic v2", "Валидация: 12 значений помесячного профиля, диапазоны широты и азимута, положительный тариф. Некорректный ввод до расчёта не доходит")
+  Component(deps, "Аутентификация и права", "app.api.deps, app.core.security", "Разбор JWT, текущий пользователь, требование роли администратора, bcrypt")
+
+  Component(context, "Сборка исходных данных", "app.services.calculation_context", "Один вход для расчёта и для вариантов комплектации: разрешает точку, регион и профиль потребления")
+  Component(core, "Расчётное ядро", "app.services.calculations, solar_geometry", "Склонение Купера, модель Эрбса, перенос на наклонную площадку HDKR, расчётный месяц, мощность массива, ёмкость накопителя, экономика")
+  Component(insolation, "Инсоляция", "app.services.insolation", "Кэш в базе → NASA POWER → собственная модель Kt·H0. Порядок фиксирован, результат всегда кэшируется")
+  Component(selector, "Подбор оборудования", "app.services.equipment_selector, configurations", "Выбор панели, инвертора и накопителя из каталога, варианты конфигураций, проверки совместимости")
+  Component(refdata, "Справочники в коде", "app.data: catalog, regions, appliances", "Климатические профили Kt, населённые пункты, типовые приборы. Меняются вместе с кодом, а не пользователем")
+
+  Component(orm, "Модели и сессии", "app.models, app.db.session, SQLAlchemy 2.0", "Отображение таблиц, сессия на запрос, JSON или JSONB в зависимости от СУБД")
+}
+
+ContainerDb(db, "База данных", "PostgreSQL / SQLite", "Проекты, справочник, кэш инсоляции")
+System_Ext(nasa, "NASA POWER API", "Климатология радиации")
+
+Rel_D(spa, routers, "REST-вызовы", "HTTPS, JSON")
+Rel_D(routers, schemas, "Проверяет ввод и формирует ответ")
+Rel_D(routers, deps, "Получает пользователя и проверяет роль")
+Rel_D(routers, context, "Передаёт проверенный запрос")
+Rel_D(routers, selector, "Запрашивает комплект и варианты")
+Rel_D(context, core, "Вызывает расчёт")
+Rel_D(context, insolation, "Берёт помесячный приход радиации")
+Rel_D(core, refdata, "Читает климатические профили и константы")
+Rel_D(selector, core, "Считает метрики каждого варианта")
+Rel_D(selector, orm, "Читает каталог оборудования")
+Rel_D(insolation, orm, "Читает и пополняет кэш")
+Rel_D(deps, orm, "Загружает пользователя")
+Rel_D(routers, orm, "Хранит и читает проекты")
+Rel_D(orm, db, "SQL", "psycopg / sqlite3")
+Rel_D(insolation, nasa, "HTTPS при промахе кэша", "httpx")
+
+Lay_R(context, selector)
+Lay_R(core, insolation)
+@enduml

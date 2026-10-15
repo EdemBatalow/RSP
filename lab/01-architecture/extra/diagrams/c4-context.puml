@@ -1,0 +1,35 @@
+@startuml c4-context
+' Уровень 1 модели C4 — системный контекст SolarCalc Pro.
+' Рендер: node render.mjs c4-context
+
+!include <C4/C4_Context>
+
+LAYOUT_WITH_LEGEND()
+title Уровень 1. Системный контекст — SolarCalc Pro
+
+AddElementTag("планируется", $bgColor="#FFFFFF", $borderColor="#9A9A9A", $fontColor="#6E6E6E", $legendText="Точка интеграции: спроектирована, не подключена")
+AddRelTag("планируется", $textColor="#8B8B8B", $lineColor="#8B8B8B", $lineStyle=DashedLine())
+
+Person(guest, "Гость", "Домовладелец без учётной записи. Считает станцию и получает предложение, но не сохраняет проект")
+Person(owner, "Пользователь", "Зарегистрированный домовладелец. Хранит, сравнивает и дублирует проекты")
+Person(admin, "Администратор каталога", "Сотрудник магазина. Ведёт номенклатуру, цены и ссылки на товары")
+
+System(solarcalc, "SolarCalc Pro", "Расчёт и проектирование солнечной электростанции для частного дома: потребление, инсоляция, массив, накопитель, подбор оборудования, коммерческое предложение")
+
+System_Ext(nasa, "NASA POWER API", "Климатология солнечной радиации ALLSKY_SFC_SW_DWN по координатам точки")
+System_Ext(shop, "Каталог магазина «Комфортный дом»", "Карточки реальных товаров с ценами: комфортныйдом82.рф")
+System_Ext(mail, "Почтовый шлюз", "Отправка коммерческого предложения на e-mail", $tags="планируется")
+
+Rel_D(guest, solarcalc, "Вводит потребление и параметры крыши, получает проект станции", "HTTPS")
+Rel_D(owner, solarcalc, "Сохраняет и открывает проекты", "HTTPS + JWT")
+Rel_D(admin, solarcalc, "Правит справочник оборудования, смотрит сводку", "HTTPS + JWT, роль администратора")
+
+Rel_D(solarcalc, nasa, "Запрашивает помесячный приход радиации для точки", "HTTPS, JSON")
+Rel_D(solarcalc, shop, "Уводит на карточку выбранного товара", "HTTPS, внешняя ссылка")
+Rel_D(solarcalc, mail, "Отправит готовое предложение, когда канал подключат", "SMTP", $tags="планируется")
+
+Lay_R(guest, owner)
+Lay_R(owner, admin)
+Lay_R(nasa, shop)
+Lay_R(shop, mail)
+@enduml

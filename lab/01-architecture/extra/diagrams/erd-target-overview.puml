@@ -1,0 +1,158 @@
+@startuml erd-target-overview
+' Целевая схема, 3НФ. Карта всех таблиц: только ключи и связи.
+' Полные списки полей — в трёх подробных диаграммах.
+' Рендер: node render.mjs erd-target-overview
+
+hide circle
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1F3B57
+  ArrowColor #1F3B57
+  HeaderBackgroundColor #E8EEF4
+}
+skinparam package {
+  BackgroundColor #FBFCFD
+  BorderColor #B9C6D2
+  FontColor #1F3B57
+}
+title Целевая схема (3НФ). Карта из 23 таблиц
+
+package "Пользователи и доступ" {
+  entity "users" as users {
+    * id : uuid <<PK>>
+  }
+  entity "roles" as roles {
+    * id : smallint <<PK>>
+  }
+  entity "user_roles" as user_roles {
+    * user_id : uuid <<PK, FK>>
+    * role_id : smallint <<PK, FK>>
+  }
+}
+
+package "Проект и расчёт" {
+  entity "projects" as projects {
+    * id : uuid <<PK>>
+    --
+    user_id <<FK>>, region_id <<FK>>
+  }
+  entity "project_monthly_load" as load {
+    * project_id <<PK, FK>>
+    * month <<PK>>
+  }
+  entity "project_appliances" as appliances {
+    * id : bigint <<PK>>
+    --
+    project_id <<FK>>, preset_id <<FK>>
+  }
+  entity "roof_planes" as roof {
+    * id : bigint <<PK>>
+    --
+    project_id <<FK>>
+  }
+  entity "calculations" as calc {
+    * id : uuid <<PK>>
+    --
+    project_id <<FK>>, panel_product_id <<FK>>
+  }
+  entity "calculation_monthly" as calcmonth {
+    * calculation_id <<PK, FK>>
+    * month <<PK>>
+  }
+  entity "configurations" as configs {
+    * id : uuid <<PK>>
+    --
+    calculation_id <<FK>>
+  }
+  entity "configuration_items" as items {
+    * configuration_id <<PK, FK>>
+    * product_id <<PK, FK>>
+  }
+  entity "offers" as offers {
+    * id : uuid <<PK>>
+    --
+    configuration_id <<FK>>
+  }
+}
+
+package "Каталог оборудования" {
+  entity "manufacturers" as makers {
+    * id : smallint <<PK>>
+  }
+  entity "products" as products {
+    * id : bigint <<PK>>
+    --
+    manufacturer_id <<FK>>
+    UNIQUE (id, kind)
+  }
+  entity "panel_specs" as panelspec {
+    * product_id <<PK, FK>>
+  }
+  entity "inverter_specs" as invspec {
+    * product_id <<PK, FK>>
+  }
+  entity "battery_specs" as batspec {
+    * product_id <<PK, FK>>
+  }
+}
+
+package "Справочники и климат" {
+  entity "clearness_profiles" as profiles {
+    * id : smallint <<PK>>
+  }
+  entity "clearness_months" as kt {
+    * profile_id <<PK, FK>>
+    * month <<PK>>
+  }
+  entity "regions" as regions {
+    * id : smallint <<PK>>
+    --
+    profile_id <<FK>>
+  }
+  entity "insolation_cache" as cache {
+    * id : bigint <<PK>>
+    --
+    UNIQUE (lat, lon, month)
+  }
+  entity "appliance_categories" as cats {
+    * id : smallint <<PK>>
+  }
+  entity "appliance_presets" as presets {
+    * id : smallint <<PK>>
+    --
+    category_id <<FK>>
+  }
+}
+
+users    ||--o{ user_roles
+roles    ||--o{ user_roles
+users    ||--o{ projects
+regions  ||--o{ projects
+profiles ||--|{ kt
+profiles ||--o{ regions
+cats     ||--o{ presets
+presets  ||--o{ appliances
+projects ||--|{ load
+projects ||--o{ appliances
+projects ||--o{ roof
+projects ||--o{ calc
+calc     ||--|{ calcmonth
+calc     ||--o{ configs
+configs  ||--|{ items
+configs  ||--o{ offers
+makers   ||--o{ products
+products ||--o| panelspec
+products ||--o| invspec
+products ||--o| batspec
+products ||--o{ items
+products ||--o{ calc
+
+note as N1
+  Кэш инсоляции (insolation_cache) внешними ключами
+  ни с чем не связан: строка описывает точку сетки 0,25°,
+  а не регион или проект. Это единственная таблица схемы,
+  живущая вне графа ссылок.
+end note
+N1 .. cache
+@enduml
