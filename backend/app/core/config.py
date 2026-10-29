@@ -1,17 +1,19 @@
 """Конфигурация приложения.
 
 Все настройки читаются из переменных окружения или файла `.env` в корне backend.
-Значения по умолчанию рассчитаны на локальный запуск без внешних зависимостей:
-база — SQLite-файл рядом с проектом, никаких секретов задавать не требуется.
+Локальная база — SQLite-файл рядом с проектом. SECRET_KEY обязателен:
+scripts/init_env.py создаёт .env со случайным ключом, не попадающим в Git.
 """
 
 from __future__ import annotations
 
 from functools import lru_cache
+import json
 from pathlib import Path
+from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import AliasChoices, Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
@@ -24,7 +26,13 @@ class Settings(BaseSettings):
     )
 
     # --- приложение ---
-    project_name: str = "SolarCalc Pro API"
+    project_name: str = Field(
+        default="SolarCalc Pro API", validation_alias=AliasChoices("APP_NAME", "PROJECT_NAME")
+    )
+    app_version: str = "1.0.0"
+    app_env: Literal["development", "testing", "production"] = "development"
+    http_host: str = "127.0.0.1"
+    http_port: int = Field(default=8000, ge=1, le=65535)
     api_v1_prefix: str = "/api/v1"
     debug: bool = True
 
@@ -34,12 +42,12 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'solarcalc.db').as_posix()}"
 
     # --- безопасность ---
-    secret_key: str = "dev-secret-change-me-in-production"
+    secret_key: str = Field(min_length=32, repr=False)
     access_token_expire_minutes: int = 60 * 24 * 14  # две недели
     jwt_algorithm: str = "HS256"
 
     # --- CORS ---
-    cors_origins: list[str] = Field(
+    cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: [
             "http://localhost:3000",
             "http://127.0.0.1:3000",
@@ -59,7 +67,9 @@ class Settings(BaseSettings):
     @classmethod
     def _split_origins(cls, value: object) -> object:
         """Позволяет задавать CORS_ORIGINS строкой через запятую."""
-        if isinstance(value, str) and not value.startswith("["):
+        if isinstance(value, str):
+            if value.lstrip().startswith("["):
+                return json.loads(value)
             return [item.strip() for item in value.split(",") if item.strip()]
         return value
 

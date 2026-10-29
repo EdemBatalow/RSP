@@ -16,10 +16,21 @@ paths:
           content:
             application/json:
               schema:
-                additionalProperties:
-                  type: string
                 type: object
                 title: Response Health Health Get
+  /api/v1/health:
+    get:
+      tags:
+      - Сервис
+      summary: Проверка доступности сервиса
+      operationId: health_api_v1_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
   /api/v1/calculate:
     post:
       tags:
@@ -91,7 +102,10 @@ paths:
           anyOf:
           - type: integer
             minimum: 0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Min Power W
       responses:
         '200':
@@ -129,7 +143,10 @@ paths:
         schema:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           description: hybrid / off_grid / on_grid
           title: Type
         description: hybrid / off_grid / on_grid
@@ -139,7 +156,10 @@ paths:
         schema:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Voltage
       responses:
         '200':
@@ -177,7 +197,10 @@ paths:
         schema:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           description: AGM / GEL / LiFePO4
           title: Type
         description: AGM / GEL / LiFePO4
@@ -263,7 +286,10 @@ paths:
         schema:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Search
       responses:
         '200':
@@ -294,7 +320,10 @@ paths:
         schema:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Category
       responses:
         '200':
@@ -405,7 +434,10 @@ paths:
         schema:
           anyOf:
           - type: boolean
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Use Remote
       responses:
         '200':
@@ -998,24 +1030,30 @@ components:
         capacity_ah:
           type: integer
           maximum: 5000.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Capacity Ah
+          minimum: 0.0
         voltage:
           type: integer
           maximum: 1000.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Voltage
+          minimum: 0.0
         dod:
           type: number
           maximum: 1.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Dod
+          minimum: 0.0
         cycles:
           anyOf:
           - type: integer
             maximum: 20000.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Cycles
         price:
           type: number
@@ -1024,12 +1062,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           type: boolean
@@ -1056,12 +1100,18 @@ components:
         name:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Name
         manufacturer:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Manufacturer
         type:
           anyOf:
@@ -1070,54 +1120,84 @@ components:
             - AGM
             - GEL
             - LiFePO4
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Type
         capacity_ah:
           anyOf:
           - type: integer
             maximum: 5000.0
-            exclusiveMinimum: 0.0
-          - type: 'null'
+            exclusiveMinimum: true
+            minimum: 0.0
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Capacity Ah
         voltage:
           anyOf:
           - type: integer
             maximum: 1000.0
-            exclusiveMinimum: 0.0
-          - type: 'null'
+            exclusiveMinimum: true
+            minimum: 0.0
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Voltage
         dod:
           anyOf:
           - type: number
             maximum: 1.0
-            exclusiveMinimum: 0.0
-          - type: 'null'
+            exclusiveMinimum: true
+            minimum: 0.0
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Dod
         cycles:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Cycles
         price:
           anyOf:
           - type: number
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Price
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           anyOf:
           - type: boolean
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Is Active
       type: object
       title: BatteryUpdate
@@ -1165,21 +1245,31 @@ components:
           - items:
               $ref: '#/components/schemas/DeviceIn'
             type: array
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Devices
         manual_daily_kwh:
           anyOf:
           - type: number
             maximum: 1000.0
-            exclusiveMinimum: 0.0
-          - type: 'null'
+            exclusiveMinimum: true
+            minimum: 0.0
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Manual Daily Kwh
         monthly_consumption_kwh:
           anyOf:
           - items:
               type: number
             type: array
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Monthly Consumption Kwh
           description: 'Расход по месяцам из квитанций, кВт·ч: ровно 12 значений, январь → декабрь'
         autonomy_days:
@@ -1207,28 +1297,40 @@ components:
         region_slug:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Region Slug
         latitude:
           anyOf:
           - type: number
             maximum: 85.0
             minimum: -85.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Latitude
         longitude:
           anyOf:
           - type: number
             maximum: 180.0
             minimum: -180.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Longitude
         roof:
           $ref: '#/components/schemas/RoofIn'
         panel_id:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Panel Id
           description: Модель панели из справочника
         panel_count_override:
@@ -1236,22 +1338,29 @@ components:
           - type: integer
             maximum: 2000.0
             minimum: 1.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Panel Count Override
           description: Количество панелей из редактора крыши
         use_remote_insolation:
           anyOf:
           - type: boolean
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Use Remote Insolation
           description: null — как настроено на сервере
         tariff_rub_kwh:
           type: number
           maximum: 100.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Tariff Rub Kwh
           description: Тариф на электроэнергию, ₽ за кВт·ч
           default: 6.0
+          minimum: 0.0
       type: object
       title: CalculationRequest
     CalculationResponse:
@@ -1371,7 +1480,10 @@ components:
         payback_years:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Payback Years
         annual_savings_rub:
           type: number
@@ -1463,29 +1575,41 @@ components:
           - type: integer
             maximum: 2000.0
             minimum: 1.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Roof Capacity Panels
           description: Сколько посадочных мест на скате нашёл редактор раскладки
         panel_id:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Panel Id
         inverter_id:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Inverter Id
         battery_id:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Id
       type: object
       required:
       - calculation
       title: ConfigurationsRequest
-      description: Те же исходные данные, что и у расчёта, плюс то, что известно о крыше.
+      description: Исходные данные расчёта и ограничения размещения оборудования.
     ConsumptionBreakdownOut:
       properties:
         name:
@@ -1570,15 +1694,17 @@ components:
         power_w:
           type: number
           maximum: 30000.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Power W
           description: Потребляемая мощность, Вт
+          minimum: 0.0
         hours_per_day:
           type: number
           maximum: 24.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Hours Per Day
           description: Часов работы в сутки
+          minimum: 0.0
         quantity:
           type: integer
           maximum: 100.0
@@ -1615,7 +1741,10 @@ components:
         payback_years:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Payback Years
         lifetime_years:
           type: integer
@@ -1629,7 +1758,10 @@ components:
         lcoe_rub_kwh:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Lcoe Rub Kwh
       type: object
       required:
@@ -1648,8 +1780,9 @@ components:
         pv_power_kw:
           type: number
           maximum: 1000.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Pv Power Kw
+          minimum: 0.0
         battery_usable_kwh:
           type: number
           maximum: 5000.0
@@ -1660,8 +1793,9 @@ components:
         inverter_power_kw:
           type: number
           maximum: 500.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Inverter Power Kw
+          minimum: 0.0
         surge_power_kw:
           type: number
           maximum: 1000.0
@@ -1689,22 +1823,34 @@ components:
             - AGM
             - GEL
             - LiFePO4
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Chemistry
         panel_id:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Panel Id
         inverter_id:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Inverter Id
         battery_id:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Id
       type: object
       required:
@@ -1716,15 +1862,24 @@ components:
         panels:
           anyOf:
           - $ref: '#/components/schemas/SelectedPanelOut'
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
         inverter:
           anyOf:
           - $ref: '#/components/schemas/SelectedInverterOut'
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
         batteries:
           anyOf:
           - $ref: '#/components/schemas/SelectedBatteryOut'
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
         missing:
           items:
             type: string
@@ -1736,12 +1891,18 @@ components:
         chemistry_requested:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Chemistry Requested
         chemistry_delivered:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Chemistry Delivered
         battery_usable_required_kwh:
           type: number
@@ -1806,6 +1967,34 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    HealthResponse:
+      properties:
+        status:
+          type: string
+          title: Status
+          default: pass
+          enum:
+          - pass
+        app_name:
+          type: string
+          title: App Name
+        version:
+          type: string
+          title: Version
+        environment:
+          type: string
+          title: Environment
+        uptime_seconds:
+          type: number
+          minimum: 0.0
+          title: Uptime Seconds
+      type: object
+      required:
+      - app_name
+      - version
+      - environment
+      - uptime_seconds
+      title: HealthResponse
     InverterCreate:
       properties:
         name:
@@ -1828,47 +2017,66 @@ components:
         power_w:
           type: integer
           maximum: 100000.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Power W
+          minimum: 0.0
         peak_power_w:
           anyOf:
           - type: integer
             maximum: 300000.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Peak Power W
         battery_voltage:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Voltage
         mppt_count:
           anyOf:
           - type: integer
             maximum: 12.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Mppt Count
         max_pv_power_w:
           anyOf:
           - type: integer
             maximum: 200000.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Max Pv Power W
         charge_current_a:
           anyOf:
           - type: integer
             maximum: 1000.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Charge Current A
         efficiency:
           anyOf:
           - type: number
             maximum: 100.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Efficiency
         price:
           type: number
@@ -1877,12 +2085,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           type: boolean
@@ -1907,12 +2121,18 @@ components:
         name:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Name
         manufacturer:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Manufacturer
         type:
           anyOf:
@@ -1921,65 +2141,102 @@ components:
             - hybrid
             - off_grid
             - on_grid
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Type
         power_w:
           anyOf:
           - type: integer
             maximum: 100000.0
-            exclusiveMinimum: 0.0
-          - type: 'null'
+            exclusiveMinimum: true
+            minimum: 0.0
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Power W
         peak_power_w:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Peak Power W
         battery_voltage:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Voltage
         mppt_count:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Mppt Count
         max_pv_power_w:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Max Pv Power W
         charge_current_a:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Charge Current A
         efficiency:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Efficiency
         price:
           anyOf:
           - type: number
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Price
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           anyOf:
           - type: boolean
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Is Active
       type: object
       title: InverterUpdate
@@ -1994,7 +2251,10 @@ components:
         name:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Name
         insolation_source:
           type: string
@@ -2030,17 +2290,26 @@ components:
         calculation_result:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Calculation Result
         equipment_selection:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Equipment Selection
         roof_layout:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Roof Layout
       type: object
       title: ProjectCreate
@@ -2059,17 +2328,26 @@ components:
         calculation_result:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Calculation Result
         equipment_selection:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Equipment Selection
         roof_layout:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Roof Layout
         created_at:
           type: string
@@ -2110,22 +2388,34 @@ components:
         array_power_kw:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Array Power Kw
         battery_nominal_kwh:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Nominal Kwh
         annual_generation_kwh:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Annual Generation Kwh
         total_budget:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Total Budget
       type: object
       required:
@@ -2141,27 +2431,42 @@ components:
           - type: string
             maxLength: 200
             minLength: 1
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Title
         input_data:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Input Data
         calculation_result:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Calculation Result
         equipment_selection:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Equipment Selection
         roof_layout:
           anyOf:
           - type: object
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Roof Layout
       type: object
       title: ProjectUpdate
@@ -2204,7 +2509,10 @@ components:
           - type: number
             maximum: 90.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Tilt
           description: null — использовать оптимальный
       type: object
@@ -2244,12 +2552,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         quantity:
           type: integer
@@ -2314,22 +2628,34 @@ components:
         peak_power_w:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Peak Power W
         battery_voltage:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Voltage
         mppt_count:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Mppt Count
         max_pv_power_w:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Max Pv Power W
         price:
           type: number
@@ -2337,12 +2663,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         quantity:
           type: integer
@@ -2406,12 +2738,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         quantity:
           type: integer
@@ -2484,29 +2822,38 @@ components:
         power_w:
           type: integer
           maximum: 1500.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Power W
+          minimum: 0.0
         width_mm:
           type: integer
           maximum: 3000.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Width Mm
+          minimum: 0.0
         height_mm:
           type: integer
           maximum: 3000.0
-          exclusiveMinimum: 0.0
+          exclusiveMinimum: true
           title: Height Mm
+          minimum: 0.0
         cell_type:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Cell Type
         weight_kg:
           anyOf:
           - type: number
             maximum: 200.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Weight Kg
         price:
           type: number
@@ -2515,12 +2862,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           type: boolean
@@ -2564,7 +2917,10 @@ components:
         cell_type:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Cell Type
         width_mm:
           type: integer
@@ -2575,7 +2931,10 @@ components:
         weight_kg:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Weight Kg
         price:
           type: number
@@ -2583,12 +2942,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           type: boolean
@@ -2623,64 +2988,100 @@ components:
         name:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Name
         manufacturer:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Manufacturer
         power_w:
           anyOf:
           - type: integer
             maximum: 1500.0
-            exclusiveMinimum: 0.0
-          - type: 'null'
+            exclusiveMinimum: true
+            minimum: 0.0
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Power W
         width_mm:
           anyOf:
           - type: integer
             maximum: 3000.0
-            exclusiveMinimum: 0.0
-          - type: 'null'
+            exclusiveMinimum: true
+            minimum: 0.0
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Width Mm
         height_mm:
           anyOf:
           - type: integer
             maximum: 3000.0
-            exclusiveMinimum: 0.0
-          - type: 'null'
+            exclusiveMinimum: true
+            minimum: 0.0
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Height Mm
         cell_type:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Cell Type
         weight_kg:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Weight Kg
         price:
           anyOf:
           - type: number
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Price
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           anyOf:
           - type: boolean
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Is Active
       type: object
       title: SolarPanelUpdate
@@ -2701,7 +3102,10 @@ components:
         design_month:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Design Month
         design_insolation:
           type: number
@@ -2765,26 +3169,38 @@ components:
           - type: number
             maximum: 85.0
             minimum: -85.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Latitude
         longitude:
           anyOf:
           - type: number
             maximum: 180.0
             minimum: -180.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Longitude
         region_slug:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Region Slug
         tilt:
           anyOf:
           - type: number
             maximum: 90.0
             minimum: 0.0
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Tilt
         azimuth:
           type: number
@@ -2795,7 +3211,10 @@ components:
         use_remote_insolation:
           anyOf:
           - type: boolean
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Use Remote Insolation
       type: object
       title: TiltRequest
@@ -2810,7 +3229,10 @@ components:
         location_name:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Location Name
         insolation_source:
           type: string
@@ -2901,7 +3323,10 @@ components:
           anyOf:
           - type: string
             maxLength: 200
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Full Name
       type: object
       required:
@@ -2937,7 +3362,10 @@ components:
         full_name:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Full Name
         is_admin:
           type: boolean
@@ -3020,22 +3448,34 @@ components:
         module_count:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Module Count
         module_name:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Module Name
         module_nominal_kwh:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Module Nominal Kwh
         bank_nominal_kwh:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Bank Nominal Kwh
       type: object
       required:
@@ -3063,7 +3503,10 @@ components:
         battery_voltage:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Voltage
       type: object
       required:
@@ -3101,7 +3544,10 @@ components:
         cycles:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Cycles
         price:
           type: number
@@ -3109,12 +3555,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           type: boolean
@@ -3166,32 +3618,50 @@ components:
         peak_power_w:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Peak Power W
         battery_voltage:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Battery Voltage
         mppt_count:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Mppt Count
         max_pv_power_w:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Max Pv Power W
         charge_current_a:
           anyOf:
           - type: integer
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Charge Current A
         efficiency:
           anyOf:
           - type: number
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Efficiency
         price:
           type: number
@@ -3199,12 +3669,18 @@ components:
         product_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Product Url
         image_url:
           anyOf:
           - type: string
-          - type: 'null'
+          - type: string
+            nullable: true
+            enum:
+            - null
           title: Image Url
         is_active:
           type: boolean

@@ -6,10 +6,12 @@ import math
 from dataclasses import dataclass
 from statistics import median
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
-from app.models.equipment import Battery, Inverter, SolarPanel
+from app.services.equipment_ports import (
+    BatteryRecord as Battery,
+    EquipmentRepository,
+    InverterRecord as Inverter,
+    PanelRecord as SolarPanel,
+)
 from app.services.calculations import (
     BATTERY_CHEMISTRY,
     FALLBACK_PRICES,
@@ -31,33 +33,33 @@ class SelectionItem:
     item: object
 
 
-def _active_panels(db: Session) -> list[SolarPanel]:
-    return list(db.scalars(select(SolarPanel).where(SolarPanel.is_active.is_(True))).all())
+def _active_panels(repository: EquipmentRepository) -> list[SolarPanel]:
+    return repository.active_panels()
 
 
-def _active_inverters(db: Session) -> list[Inverter]:
-    return list(db.scalars(select(Inverter).where(Inverter.is_active.is_(True))).all())
+def _active_inverters(repository: EquipmentRepository) -> list[Inverter]:
+    return repository.active_inverters()
 
 
-def _active_batteries(db: Session) -> list[Battery]:
-    return list(db.scalars(select(Battery).where(Battery.is_active.is_(True))).all())
+def _active_batteries(repository: EquipmentRepository) -> list[Battery]:
+    return repository.active_batteries()
 
 
-def get_price_hints(db: Session) -> PriceHints:
+def get_price_hints(repository: EquipmentRepository) -> PriceHints:
     """Медианные удельные цены по справочнику — основа сметы на шаге результата."""
     panels = [
         float(panel.price) / panel.power_w
-        for panel in _active_panels(db)
+        for panel in _active_panels(repository)
         if panel.power_w >= MIN_HOUSE_PANEL_W
     ]
     inverters = [
         float(inverter.price) / (inverter.power_w / 1000.0)
-        for inverter in _active_inverters(db)
+        for inverter in _active_inverters(repository)
         if inverter.power_w >= 1000
     ]
     batteries = [
         float(battery.price) / (battery.capacity_ah * battery.voltage / 1000.0)
-        for battery in _active_batteries(db)
+        for battery in _active_batteries(repository)
         if battery.capacity_ah >= MIN_HOUSE_BATTERY_AH
     ]
 
@@ -68,13 +70,13 @@ def get_price_hints(db: Session) -> PriceHints:
     )
 
 
-def get_reference_panel(db: Session) -> SolarPanel | None:
+def get_reference_panel(repository: EquipmentRepository) -> SolarPanel | None:
     """Панель по умолчанию для предварительного расчёта количества и площади.
 
     Берём самую мощную из выгодных по цене за ватт: меньше модулей — меньше
     креплений, кабеля и работы на крыше.
     """
-    candidates = [panel for panel in _active_panels(db) if panel.power_w >= MIN_HOUSE_PANEL_W]
+    candidates = [panel for panel in _active_panels(repository) if panel.power_w >= MIN_HOUSE_PANEL_W]
     if not candidates:
         return None
     best_price = min(float(panel.price) / panel.power_w for panel in candidates)
@@ -97,7 +99,7 @@ def _bank_efficiency(battery: Battery) -> float:
     return max(0.05, float(battery.dod) * float(profile["round_trip"]) * INVERTER_EFFICIENCY)
 
 
-def get_reference_battery(db: Session, chemistry: str | None) -> Battery | None:
+def get_reference_battery(repository: EquipmentRepository, chemistry: str | None) -> Battery | None:
     """Самый выгодный по цене за киловатт-час модуль указанного типа.
 
     Если аккумуляторов такой химии в справочнике нет, возвращает None: подставлять
@@ -106,7 +108,7 @@ def get_reference_battery(db: Session, chemistry: str | None) -> Battery | None:
     """
     candidates = [
         item
-        for item in _active_batteries(db)
+        for item in _active_batteries(repository)
         if item.capacity_ah >= MIN_HOUSE_BATTERY_AH
         and (chemistry is None or item.type.lower() == chemistry.lower())
     ]
@@ -116,9 +118,9 @@ def get_reference_battery(db: Session, chemistry: str | None) -> Battery | None:
 
 
 def select_panels(
-    db: Session, required_power_w: float, panel_id: int | None = None
+    repository: EquipmentRepository, required_power_w: float, panel_id: int | None = None
 ) -> SelectionItem | None:
-    panels = _active_panels(db)
+    panels = _active_panels(repository)
     if not panels:
         return None
 
@@ -126,7 +128,7 @@ def select_panels(
     if panel_id is not None:
         chosen = next((panel for panel in panels if panel.id == panel_id), None)
     if chosen is None:
-        chosen = get_reference_panel(db)
+        chosen = get_reference_panel(repository)
     if chosen is None:
         return None
 
@@ -148,7 +150,7 @@ def _inverter_quantity(item: Inverter, required_power_w: float, pv_power_w: floa
 
 
 def select_inverter(
-    db: Session,
+    repository: EquipmentRepository,
     required_power_w: float,
     surge_power_w: float,
     system_type: str,
@@ -156,7 +158,7 @@ def select_inverter(
     inverter_id: int | None = None,
     pv_power_w: float = 0.0,
 ) -> SelectionItem | None:
-    inverters = _active_inverters(db)
+    inverters = _active_inverters(repository)
     if not inverters:
         return None
 
@@ -212,7 +214,7 @@ def select_inverter(
 
 
 def select_batteries(
-    db: Session,
+    repository: EquipmentRepository,
     required_usable_kwh: float,
     system_voltage: int,
     chemistry: str | None = None,
@@ -232,7 +234,7 @@ def select_batteries(
     if required_usable_kwh <= 0:
         return None
 
-    batteries = _active_batteries(db)
+    batteries = _active_batteries(repository)
     if not batteries:
         return None
 
@@ -358,7 +360,7 @@ def _battery_payload(selection: SelectionItem, topology: dict[str, int]) -> dict
 
 
 def select_equipment(
-    db: Session,
+    repository: EquipmentRepository,
     *,
     pv_power_w: float,
     battery_usable_kwh: float,
@@ -372,9 +374,9 @@ def select_equipment(
     battery_id: int | None = None,
 ) -> dict[str, object]:
     """Комплект оборудования под рассчитанные параметры станции."""
-    panels = select_panels(db, pv_power_w, panel_id)
+    panels = select_panels(repository, pv_power_w, panel_id)
     inverter = select_inverter(
-        db,
+        repository,
         inverter_power_w,
         surge_power_w or inverter_power_w * 2,
         system_type,
@@ -389,7 +391,7 @@ def select_equipment(
         if actual_voltage:
             system_voltage = int(actual_voltage)
 
-    batteries = select_batteries(db, battery_usable_kwh, system_voltage, chemistry, battery_id)
+    batteries = select_batteries(repository, battery_usable_kwh, system_voltage, chemistry, battery_id)
 
     panels_payload = _panel_payload(panels) if panels else None
     inverter_payload = _inverter_payload(inverter) if inverter else None

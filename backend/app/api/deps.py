@@ -1,17 +1,18 @@
-"""Зависимости FastAPI: сессия базы и текущий пользователь."""
+"""Composition root: provide repositories/services and read HTTP credentials."""
 
 from __future__ import annotations
 
-import uuid
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
 from app.db.session import get_db
-from app.models.user import User
+from app.repositories.projects import SqlAlchemyProjectRepository
+from app.repositories.users import SqlAlchemyUserRepository
+from app.services.auth import AuthService, UserRecord
+from app.services.projects import ProjectService
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -19,42 +20,37 @@ DbSession = Annotated[Session, Depends(get_db)]
 Credentials = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)]
 
 
-def get_current_user_optional(db: DbSession, credentials: Credentials) -> User | None:
-    if credentials is None:
-        return None
-    payload = decode_access_token(credentials.credentials)
-    if payload is None:
-        return None
-    try:
-        user_id = uuid.UUID(str(payload.get("sub")))
-    except (ValueError, TypeError):
-        return None
-    user = db.get(User, user_id)
-    if user is None or not user.is_active:
-        return None
-    return user
+def get_auth_service(db: DbSession) -> AuthService:
+    return AuthService(SqlAlchemyUserRepository(db))
+
+
+def get_project_service(db: DbSession) -> ProjectService:
+    return ProjectService(SqlAlchemyProjectRepository(db))
+
+
+AuthServiceDependency = Annotated[AuthService, Depends(get_auth_service)]
+ProjectServiceDependency = Annotated[ProjectService, Depends(get_project_service)]
+
+
+def get_current_user_optional(
+    credentials: Credentials, service: AuthServiceDependency
+) -> UserRecord | None:
+    return service.current_user(credentials.credentials if credentials is not None else None)
 
 
 def get_current_user(
-    user: Annotated[User | None, Depends(get_current_user_optional)],
-) -> User:
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Требуется авторизация",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return user
+    user: Annotated[UserRecord | None, Depends(get_current_user_optional)],
+    service: AuthServiceDependency,
+) -> UserRecord:
+    return service.require_user(user)
 
 
-def require_admin(user: Annotated[User, Depends(get_current_user)]) -> User:
-    if not user.is_admin:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Недостаточно прав"
-        )
-    return user
+def require_admin(
+    user: Annotated[UserRecord, Depends(get_current_user)], service: AuthServiceDependency
+) -> UserRecord:
+    return service.require_admin(user)
 
 
-CurrentUser = Annotated[User, Depends(get_current_user)]
-OptionalUser = Annotated[User | None, Depends(get_current_user_optional)]
-AdminUser = Annotated[User, Depends(require_admin)]
+CurrentUser = Annotated[UserRecord, Depends(get_current_user)]
+OptionalUser = Annotated[UserRecord | None, Depends(get_current_user_optional)]
+AdminUser = Annotated[UserRecord, Depends(require_admin)]

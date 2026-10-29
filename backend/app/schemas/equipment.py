@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.calculator import CalculationRequest
+
 InverterType = Literal["hybrid", "off_grid", "on_grid"]
 BatteryType = Literal["AGM", "GEL", "LiFePO4"]
 
@@ -330,3 +332,16 @@ class ConfigurationOut(BaseModel):
     reasons: list[str]
     compatibility: list[CompatibilityCheckOut]
     warnings: list[dict[str, str]]
+
+
+class ConfigurationsRequest(BaseModel):
+    """Исходные данные расчёта и ограничения размещения оборудования."""
+
+    calculation: CalculationRequest
+    roof_capacity_panels: int | None = Field(
+        default=None, ge=1, le=2000,
+        description="Сколько посадочных мест на скате нашёл редактор раскладки",
+    )
+    panel_id: int | None = None
+    inverter_id: int | None = None
+    battery_id: int | None = None

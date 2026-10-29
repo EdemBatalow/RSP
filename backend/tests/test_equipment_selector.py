@@ -13,11 +13,12 @@ from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 
 from app.data.catalog import BATTERIES, INVERTERS, PANELS, panel_efficiency
 from app.db.session import Base
 from app.models import Battery, Inverter, SolarPanel
+from app.repositories.equipment import SqlAlchemyEquipmentRepository
 from app.services.calculations import CalculationInput
 from app.services.configurations import MAX_CONFIGURATIONS, build_configurations
 from app.services.equipment_selector import (
@@ -29,7 +30,7 @@ from app.services.equipment_selector import (
 
 
 @pytest.fixture(scope="module")
-def db() -> Iterator[Session]:
+def db() -> Iterator[SqlAlchemyEquipmentRepository]:
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -46,7 +47,7 @@ def db() -> Iterator[Session]:
         for record in BATTERIES:
             session.add(Battery(**record))
         session.commit()
-        yield session
+        yield SqlAlchemyEquipmentRepository(session)
 
 
 # --------------------------------------------------------------------------------------
@@ -55,7 +56,7 @@ def db() -> Iterator[Session]:
 
 
 @pytest.mark.parametrize("required_usable", [5.0, 16.0, 60.0])
-def test_bank_delivers_required_usable_energy(db: Session, required_usable: float) -> None:
+def test_bank_delivers_required_usable_energy(db: SqlAlchemyEquipmentRepository, required_usable: float) -> None:
     """Подобранный блок обязан покрывать запас автономности, а не номинал."""
     result = select_equipment(
         db,
@@ -71,7 +72,7 @@ def test_bank_delivers_required_usable_energy(db: Session, required_usable: floa
     assert batteries["energy_to_load_kwh"] >= required_usable
 
 
-def test_substituted_chemistry_is_resized_and_reported(db: Session) -> None:
+def test_substituted_chemistry_is_resized_and_reported(db: SqlAlchemyEquipmentRepository) -> None:
     """Лития в каталоге нет — замена должна быть и озвучена, и правильно посчитана."""
     required = 60.0
     result = select_equipment(
@@ -94,7 +95,7 @@ def test_substituted_chemistry_is_resized_and_reported(db: Session) -> None:
     assert batteries["energy_to_load_kwh"] >= required
 
 
-def test_battery_topology_matches_bus_voltage(db: Session) -> None:
+def test_battery_topology_matches_bus_voltage(db: SqlAlchemyEquipmentRepository) -> None:
     result = select_equipment(
         db,
         pv_power_w=5000,
@@ -110,14 +111,14 @@ def test_battery_topology_matches_bus_voltage(db: Session) -> None:
     assert batteries["quantity"] == batteries["series"] * batteries["strings"]
 
 
-def test_reference_battery_respects_chemistry(db: Session) -> None:
+def test_reference_battery_respects_chemistry(db: SqlAlchemyEquipmentRepository) -> None:
     assert get_reference_battery(db, "AGM") is not None
     assert get_reference_battery(db, "GEL") is not None
     # Лития в каталоге магазина нет — молча подменять его нельзя.
     assert get_reference_battery(db, "LiFePO4") is None
 
 
-def test_bank_efficiency_reflects_chemistry(db: Session) -> None:
+def test_bank_efficiency_reflects_chemistry(db: SqlAlchemyEquipmentRepository) -> None:
     agm = get_reference_battery(db, "AGM")
     gel = get_reference_battery(db, "GEL")
     assert agm is not None and gel is not None
@@ -129,7 +130,7 @@ def test_bank_efficiency_reflects_chemistry(db: Session) -> None:
 # --------------------------------------------------------------------------------------
 
 
-def test_panels_cover_required_power(db: Session) -> None:
+def test_panels_cover_required_power(db: SqlAlchemyEquipmentRepository) -> None:
     result = select_equipment(
         db,
         pv_power_w=9900,
@@ -142,7 +143,7 @@ def test_panels_cover_required_power(db: Session) -> None:
     assert panels["total_power_kw"] * 1000 >= 9900
 
 
-def test_single_inverter_preferred_over_parallel(db: Session) -> None:
+def test_single_inverter_preferred_over_parallel(db: SqlAlchemyEquipmentRepository) -> None:
     """Один достаточный аппарат лучше двух параллельно: проще монтаж, меньше отказов."""
     result = select_equipment(
         db,
@@ -160,7 +161,7 @@ def test_single_inverter_preferred_over_parallel(db: Session) -> None:
     assert inverter["power_w"] >= 3140
 
 
-def test_bus_voltage_follows_selected_inverter(db: Session) -> None:
+def test_bus_voltage_follows_selected_inverter(db: SqlAlchemyEquipmentRepository) -> None:
     """Шину задаёт инвертор: иначе блок и инвертор не соединить."""
     result = select_equipment(
         db,
@@ -177,7 +178,7 @@ def test_bus_voltage_follows_selected_inverter(db: Session) -> None:
         assert result["system_voltage"] == inverter["battery_voltage"]
 
 
-def test_on_grid_kit_has_no_batteries(db: Session) -> None:
+def test_on_grid_kit_has_no_batteries(db: SqlAlchemyEquipmentRepository) -> None:
     result = select_equipment(
         db,
         pv_power_w=5000,

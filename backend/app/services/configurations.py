@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from sqlalchemy.orm import Session
+from app.services.equipment_ports import EquipmentRepository
 
 from app.services.calculations import (
     CalculationInput,
@@ -416,7 +416,7 @@ def configuration_reasons(
 
 
 def build_configurations(
-    db: Session,
+    repository: EquipmentRepository,
     base_input: CalculationInput,
     *,
     roof_capacity_panels: int | None = None,
@@ -446,7 +446,7 @@ def build_configurations(
         recommended = variant.key == "recommended"
 
         selection = select_equipment(
-            db,
+            repository,
             pv_power_w=float(array["power_kw"]) * 1000.0,  # type: ignore[index]
             battery_usable_kwh=float(battery["usable_kwh"]),  # type: ignore[index]
             inverter_power_w=float(inverter["power_kw"]) * 1000.0,  # type: ignore[index]

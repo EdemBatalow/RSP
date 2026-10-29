@@ -1,8 +1,9 @@
 from fastapi import APIRouter
 
-from app.api.v1 import admin, auth, calculator, equipment, projects, reference
+from app.api.v1 import admin, auth, calculator, equipment, health, projects, reference
 
 api_router = APIRouter()
+api_router.include_router(health.router)
 api_router.include_router(calculator.router)
 api_router.include_router(equipment.router)
 api_router.include_router(reference.router)

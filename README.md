@@ -38,7 +38,9 @@ SolarCalc Pro/
 │   │   ├── db/            сессии, создание схемы, наполнение справочника
 │   │   ├── models/        таблицы SQLAlchemy
 │   │   ├── schemas/       схемы Pydantic
-│   │   └── services/      солнечная геометрия, инсоляция, расчёты, подбор
+│   │   ├── services/      бизнес-сценарии, расчётное ядро, интерфейсы хранения
+│   │   ├── repositories/  SQL-запросы и сохранение данных
+│   │   └── integrations/  адаптер внешнего API NASA POWER
 │   ├── tests/             регрессионные тесты расчётного ядра
 │   └── alembic/           миграции
 └── frontend/              Next.js 15 + TypeScript + Tailwind 4
@@ -66,12 +68,14 @@ python -m venv .venv
 # source .venv/bin/activate       # macOS / Linux
 
 pip install -r requirements.txt
+python ../scripts/init_env.py   # локальный .env со случайным SECRET_KEY
 python -m app.db.seed             # создаёт таблицы и наполняет каталог
 
-uvicorn app.main:app --reload --port 8000
+python -m app                     # адрес и порт из .env
 ```
 
-Проверка: <http://localhost:8000/health>, документация — <http://localhost:8000/docs>.
+Проверка: <http://localhost:8000/api/v1/health>, документация — <http://localhost:8000/docs>.
+Лабораторная №3: [слои, запуск и ответы на вопросы](lab/03-layered/README.md).
 
 ### 2. Frontend
 
@@ -101,11 +105,20 @@ npm run dev
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///backend/solarcalc.db` | Строка подключения к базе |
-| `SECRET_KEY` | dev-значение | Подпись JWT. **В продакшене обязательно заменить** |
+| `APP_NAME` | `SolarCalc Pro API` | Название сервиса |
+| `APP_VERSION` | `1.0.0` | Версия API |
+| `APP_ENV` | `development` | Окружение: development, testing, production |
+| `HTTP_HOST` | `127.0.0.1` | Адрес при запуске `python -m app` |
+| `HTTP_PORT` | `8000` | Порт при запуске `python -m app` |
+| `SECRET_KEY` | Обязателен | Ключ JWT от 32 символов; создаётся `scripts/init_env.py` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `20160` | Срок жизни токена, две недели |
 | `CORS_ORIGINS` | `http://localhost:3000` | Разрешённые источники, через запятую |
 | `NASA_POWER_ENABLED` | `true` | Уточнять инсоляцию через NASA POWER |
 | `NASA_POWER_TIMEOUT` | `12` | Таймаут запроса, секунды |
+
+Файл `backend/.env` исключён из Git. В репозитории хранится шаблон `.env.example`
+без секретов. Переменные процесса имеют приоритет над `.env`. После смены `SECRET_KEY`
+необходимо войти в аккаунт снова.
 
 ### Переход на PostgreSQL
 
@@ -263,6 +276,7 @@ API происходит для точки один раз.
 
 | Метод | URL | Назначение |
 |---|---|---|
+| GET | `/api/v1/health` | Доступность процесса, название, версия, окружение и uptime |
 | POST | `/api/v1/calculate` | Основной расчёт системы |
 | POST | `/api/v1/calculate/tilt` | Оптимальный угол и потери от ориентации |
 | GET | `/api/v1/equipment/panels` | Список панелей |
@@ -303,11 +317,12 @@ curl -X POST http://localhost:8000/api/v1/calculate \
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-python -m pytest
+python -m pytest -p no:cacheprovider
 ```
 
-32 теста покрывают потребление, ёмкость АКБ, мощность массива, солнечную геометрию,
-сходимость с PVGIS, потери от ориентации и согласованность полного расчёта.
+Тесты покрывают расчётное ядро, подбор, HTTP API, авторизацию, права доступа,
+проекты, кэш, конфигурацию и health check. Также проверяются границы слоёв:
+сервисы не импортируют FastAPI, SQLAlchemy и HTTP-клиент, а маршруты не содержат SQL.
 
 Проверка типов фронтенда:
 
