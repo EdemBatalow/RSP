@@ -75,7 +75,7 @@ python -m app                     # адрес и порт из .env
 ```
 
 Проверка: <http://localhost:8000/api/v1/health>, документация — <http://localhost:8000/docs>.
-Лабораторная №3: [слои, запуск и ответы на вопросы](lab/03-layered/README.md).
+Лабораторная №3: [слои, запуск и проверка](lab/03-layered/README.md).
 
 ### 2. Frontend
 
