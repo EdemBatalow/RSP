@@ -70,7 +70,7 @@ async def application_error_handler(request: Request, exc: ApplicationError) -> 
         PermissionDeniedError: status.HTTP_403_FORBIDDEN,
         NotFoundError: status.HTTP_404_NOT_FOUND,
         ConflictError: status.HTTP_409_CONFLICT,
-        InputValidationError: status.HTTP_422_UNPROCESSABLE_ENTITY,
+        InputValidationError: status.HTTP_422_UNPROCESSABLE_CONTENT,
     }
     return JSONResponse(
         status_code=codes.get(type(exc), status.HTTP_500_INTERNAL_SERVER_ERROR),
@@ -86,7 +86,7 @@ async def validation_handler(request: Request, exc: RequestValidationError) -> J
     message = first.get("msg", "Некорректные данные")
     message = message.replace("Value error, ", "")
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={"detail": message, "errors": jsonable_encoder(exc.errors())},
     )
 
