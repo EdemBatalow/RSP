@@ -1,0 +1,51 @@
+# Контекст сборки — корень репозитория. Образ нужен только бэкенду,
+# поэтому всё остальное в Docker не отправляется.
+
+# Git и файлы самой сборки
+.git
+.gitignore
+.dockerignore
+Dockerfile
+
+# Секреты и локальная конфигурация: передаются при запуске через -e
+**/.env
+**/.env.*
+
+# Окружения и зависимости: внутри образа ставятся заново под Linux
+**/.venv
+**/venv
+**/node_modules
+
+# Кэши, логи, локальные базы и результаты сборок
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.log
+**/*.db
+**/*.db-*
+**/.next
+**/out
+**/dist
+**/build
+**/bin
+**/*.tsbuildinfo
+
+# Тесты и инструменты разработки
+backend/tests
+backend/pytest.ini
+backend/requirements-dev.txt
+scripts
+
+# Не нужно серверу: фронтенд, документация и отчёты
+frontend
+lab
+reference
+*.md
+*.png
+openapi.yaml
+
+# Настройки редакторов
+.idea
+.vscode
