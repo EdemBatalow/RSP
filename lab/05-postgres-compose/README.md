@@ -1,0 +1,415 @@
+# Лабораторная работа №5 — SolarCalc Pro
+
+Тема: интеграция серверного приложения с СУБД PostgreSQL, миграции схемы базы данных
+и оркестрация сервисов с помощью Docker Compose.
+
+## Выполнение задания
+
+| Требование | Реализация |
+|---|---|
+| Миграция `000001_init_schema` | [`migrations/`](../../migrations): 6 таблиц по ERD из ЛР №1; PK, FK с `ON DELETE CASCADE`, `NOT NULL`, `UNIQUE`, `CHECK`, индекс на внешнем ключе; `down` удаляет таблицы в обратном порядке |
+| `.env.example` и `.env` | [`.env.example`](../../.env.example) хранится в Git; `.env` создаёт `python scripts/init_env.py` со случайными паролем и ключом; `.env` исключён в `.gitignore` |
+| `docker-compose.yml` | [`docker-compose.yml`](../../docker-compose.yml): `db` (PostgreSQL 16, том `pgdata`, `healthcheck`), `migrate` (golang-migrate), `app` (образ из ЛР №4) |
+| Модуль конфигурации | [`config.py`](../../backend/app/core/config.py) читает `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_MAX_CONNS`; без обязательной переменной запуск прекращается с понятным сообщением |
+| Пул и повторные попытки | [`session.py`](../../backend/app/db/session.py): пул на `DB_MAX_CONNS` соединений без переполнения, до 10 попыток подключения при старте |
+| `GET /health` | `200` и `database: up`, если база отвечает; `503 Service Unavailable` и `database: down`, если нет |
+| Проверка | применение, откат и повторное применение миграции; сохранность данных после `docker compose down` |
+
+## ERD и миграция
+
+Миграция описывает текущую схему из ЛР №1
+([erd-current](../01-architecture/extra/diagrams/erd-current.puml)) — ровно те таблицы,
+с которыми работает приложение. Целевая схема из ЛР №1 (отдельные таблицы расчётов,
+вариантов комплектации, производителей) в приложении пока не реализована, поэтому
+в миграцию не входит.
+
+![ER-диаграмма текущей схемы](../01-architecture/extra/diagrams/erd-current.png)
+
+Ограничения целостности:
+
+- **Первичные ключи.** UUID с `gen_random_uuid()` у пользовательских данных (`users`,
+  `projects`), `IDENTITY` у каталога и кэша.
+- **Внешний ключ** `projects.user_id → users(id) ON DELETE CASCADE`. Проект принадлежит
+  пользователю и без него недоступен никому, поэтому удаляется вместе с владельцем.
+  На позиции каталога проекты не ссылаются: снятую с продажи позицию скрывает флаг
+  `is_active`, а не удаление.
+- **`UNIQUE`:** `users.email`, `slug` в каждой таблице каталога, точка кэша
+  `(latitude, longitude, month)`.
+- **`CHECK`:** положительные мощность, габариты, ёмкость и напряжение; цена не меньше
+  нуля; КПД от 0 до 100 %; глубина разряда в (0; 1]; перечни типов инверторов и химии
+  аккумуляторов; месяц 1–12; широта и долгота в допустимых диапазонах; источник
+  инсоляции `nasa` или `model`; непустое название проекта; `input_data` — JSON-объект;
+  `updated_at` не раньше `created_at`.
+- **Индексы.** `idx_projects_user_updated (user_id, updated_at DESC)` — на внешнем ключе
+  и заодно для списка проектов пользователя; `idx_inverters_type`, `idx_batteries_type`
+  для подбора по типу.
+
+Ввод и результаты расчёта хранятся в `projects` документами `JSONB`: они читаются
+и сохраняются целиком, а их структура меняется вместе с расчётным ядром. Остальные
+атрибуты атомарны и зависят только от первичного ключа своей таблицы.
+
+Тест [`test_migrations.py`](../../backend/tests/test_migrations.py) сверяет миграцию
+с моделями SQLAlchemy: набор таблиц и столбцов, `NOT NULL`, индексы на внешних ключах,
+порядок удаления в `down`.
+
+<details>
+<summary><code>migrations/000001_init_schema.up.sql</code></summary>
+
+```sql
+BEGIN;
+
+CREATE TABLE users (
+    id              UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    email           VARCHAR(320) NOT NULL UNIQUE,
+    hashed_password VARCHAR(255) NOT NULL,
+    full_name       VARCHAR(200),
+    is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
+    is_admin        BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT chk_users_email CHECK (position('@' IN email) > 1)
+);
+
+CREATE TABLE projects (
+    id                  UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id             UUID         NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    title               VARCHAR(200) NOT NULL DEFAULT 'Новый расчёт',
+    input_data          JSONB        NOT NULL DEFAULT '{}'::jsonb,
+    calculation_result  JSONB,
+    equipment_selection JSONB,
+    roof_layout         JSONB,
+    created_at          TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT chk_projects_title CHECK (title <> ''),
+    CONSTRAINT chk_projects_input_object CHECK (jsonb_typeof(input_data) = 'object'),
+    CONSTRAINT chk_projects_timestamps CHECK (updated_at >= created_at)
+);
+
+CREATE INDEX idx_projects_user_updated ON projects (user_id, updated_at DESC);
+
+CREATE TABLE solar_panels (
+    id           INTEGER        GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    slug         VARCHAR(160)   NOT NULL UNIQUE,
+    name         VARCHAR(200)   NOT NULL,
+    manufacturer VARCHAR(120)   NOT NULL,
+    power_w      INTEGER        NOT NULL CHECK (power_w > 0),
+    efficiency   NUMERIC(5, 2)  NOT NULL CHECK (efficiency > 0 AND efficiency <= 100),
+    cell_type    VARCHAR(60),
+    width_mm     INTEGER        NOT NULL CHECK (width_mm > 0),
+    height_mm    INTEGER        NOT NULL CHECK (height_mm > 0),
+    weight_kg    NUMERIC(6, 2)  CHECK (weight_kg >= 0),
+    voc_v        NUMERIC(6, 2)  CHECK (voc_v > 0),
+    vmp_v        NUMERIC(6, 2)  CHECK (vmp_v > 0),
+    price        NUMERIC(12, 2) NOT NULL CHECK (price >= 0),
+    product_url  VARCHAR(500),
+    image_url    VARCHAR(500),
+    is_active    BOOLEAN        NOT NULL DEFAULT TRUE,
+    created_at   TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    updated_at   TIMESTAMPTZ    NOT NULL DEFAULT now()
+);
+
+-- inverters, batteries, insolation_cache — по тому же принципу, полностью в файле
+-- migrations/000001_init_schema.up.sql
+
+COMMIT;
+```
+
+</details>
+
+<details>
+<summary><code>migrations/000001_init_schema.down.sql</code></summary>
+
+```sql
+BEGIN;
+
+DROP TABLE IF EXISTS insolation_cache;
+DROP TABLE IF EXISTS batteries;
+DROP TABLE IF EXISTS inverters;
+DROP TABLE IF EXISTS solar_panels;
+DROP TABLE IF EXISTS projects;
+DROP TABLE IF EXISTS users;
+
+COMMIT;
+```
+
+</details>
+
+## Docker Compose
+
+| Сервис | Что делает | Когда запускается |
+|---|---|---|
+| `db` | PostgreSQL 16, данные в именованном томе `pgdata` | первым; `healthy` после `pg_isready` |
+| `migrate` | golang-migrate применяет новые миграции и завершается с кодом 0 | после `db: service_healthy` |
+| `app` | бэкенд из образа ЛР №4, подключается к хосту `db` | после `db: service_healthy` и `migrate: service_completed_successfully` |
+
+- Пароли и ключ JWT подставляются из `.env` через `${ИМЯ}`. Конструкция `${DB_PASSWORD:?...}`
+  не даёт запустить Compose, если переменная не задана.
+- Порты базы и приложения открыты только для `127.0.0.1`: на сервере база не видна из сети.
+- `pg_isready` проверяет базу по TCP (`-h 127.0.0.1`). При первой инициализации
+  временный сервер PostgreSQL слушает только сокет, и проверка без `-h` сообщила бы
+  о готовности раньше, чем база начнёт принимать сетевые подключения.
+- Версии образов зафиксированы: `postgres:16-alpine`, `migrate/migrate:v4.18.1`.
+
+<details>
+<summary><code>docker-compose.yml</code></summary>
+
+```yaml
+name: solarcalc
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:?Задайте DB_USER в .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Задайте DB_PASSWORD в .env}
+      POSTGRES_DB: ${DB_NAME:?Задайте DB_NAME в .env}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    volumes:
+      - ./migrations:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?sslmode=disable"
+      - "up"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: solarcalc-api:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8000}:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Задайте SECRET_KEY в .env}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      DB_MAX_CONNS: ${DB_MAX_CONNS:-10}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+```
+
+</details>
+
+## Конфигурация и подключение к базе
+
+Если задан `DB_HOST`, приложение работает с PostgreSQL, и тогда `DB_USER`, `DB_PASSWORD`,
+`DB_NAME` обязательны. `DB_PORT` по умолчанию 5432, `DB_MAX_CONNS` — 10 (от 1 до 100).
+Без `DB_HOST` используется SQLite: так работают локальный запуск без Docker, тесты и
+одиночный контейнер из ЛР №4.
+
+Строка подключения собирается через `URL.create` из SQLAlchemy: спецсимволы пароля
+экранируются, а в журнал пароль выводится как `***`.
+
+| Параметр пула | Значение |
+|---|---|
+| `pool_size` | `DB_MAX_CONNS` — постоянных соединений в пуле |
+| `max_overflow` | 0 — сверх пула соединения не открываются |
+| `pool_timeout` | 10 с ожидания свободного соединения |
+| `pool_recycle` | соединения старше 30 минут пересоздаются |
+| `pool_pre_ping` | перед выдачей из пула соединение проверяется |
+| `connect_timeout` | 3 с на установку соединения |
+
+При старте приложение до 10 раз пытается выполнить `SELECT 1` с паузой 1, 2, 3… секунды.
+Если база так и не ответила, запуск завершается ошибкой.
+
+`/health` и `/api/v1/health` выполняют `SELECT 1` через тот же пул. Проверка базы
+спрятана за интерфейсом `DatabaseProbe` в сервисном слое; реализация на SQLAlchemy лежит
+в [`app/db/health.py`](../../backend/app/db/health.py), поэтому границы слоёв из ЛР №3
+сохраняются.
+
+Что изменилось в проекте:
+
+- модуль конфигурации, пул, повторные попытки и health check с проверкой базы;
+- `python -m app.db.seed` не создаёт таблицы в PostgreSQL, а при непримененных миграциях
+  сообщает об этом;
+- конфигурация Alembic, в которой не было ни одной ревизии, удалена: схему ведут
+  SQL-миграции;
+- `scripts/init_env.py` дополнительно создаёт корневой `.env` для Compose;
+- контракт [`openapi.yaml`](../../openapi.yaml) перегенерирован: у health появились поле
+  `database` и ответ 503.
+
+## Запуск
+
+Из корня репозитория:
+
+```bash
+python scripts/init_env.py        # .env со случайными DB_PASSWORD и SECRET_KEY
+docker compose up --build -d
+docker compose ps -a
+docker compose logs migrate
+docker compose exec app python -m app.db.seed   # наполнить каталог оборудования
+```
+
+Схема и версия миграций:
+
+```bash
+docker compose exec db psql -U solarcalc -d solarcalc -c "\dt"
+docker compose exec db psql -U solarcalc -d solarcalc -c "SELECT version, dirty FROM schema_migrations;"
+```
+
+Health check при работающей и остановленной базе:
+
+```bash
+curl -i http://localhost:8000/health
+docker compose stop db
+curl -i http://localhost:8000/health
+docker compose start db
+```
+
+Сохранность данных:
+
+```bash
+docker compose down
+docker compose up -d
+```
+
+Откат и повторное применение миграции (bash; переменные берутся из `.env`):
+
+```bash
+set -a; . ./.env; set +a
+docker compose run --rm migrate -path=/migrations -database "postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?sslmode=disable" down 1
+docker compose run --rm migrate -path=/migrations -database "postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?sslmode=disable" up
+```
+
+`docker compose down -v` удаляет и том с данными — только для полного сброса учебной базы.
+
+## Результаты проверки
+
+Проверено на Docker 29.9 и Docker Compose 5.7.
+
+**Запуск окружения.** `docker compose ps -a`:
+
+```text
+NAME                  SERVICE   STATUS
+solarcalc-app-1       app       Up 9 seconds (healthy)
+solarcalc-db-1        db        Up 16 seconds (healthy)
+solarcalc-migrate-1   migrate   Exited (0) 10 seconds ago
+```
+
+Журналы `migrate` и `app`:
+
+```text
+1/u init_schema (105.991293ms)
+
+INFO  solarcalc  [CONFIG] Переменные окружения загружены, пул до 10 соединений
+INFO  solarcalc.database  [DATABASE] Подключение к postgresql://db:5432/solarcalc установлено (попытка 1)
+INFO:     Application startup complete.
+```
+
+**Схема и версия миграций.** `\dt` показал таблицы `batteries`, `insolation_cache`,
+`inverters`, `projects`, `schema_migrations`, `solar_panels`, `users`;
+`schema_migrations`: `version = 1`, `dirty = f`. Сверка схемы в базе с моделями
+SQLAlchemy (столбцы, типы, `NOT NULL`) — 6 таблиц, расхождений нет.
+
+**Каталог и API на PostgreSQL.** `python -m app.db.seed` загрузил 22 панели, 17 инверторов
+и 26 аккумуляторов — реальные данные проходят все `CHECK`. Регистрация, вход, расчёт,
+подбор оборудования, создание, изменение, копирование и удаление проектов, админка
+каталога работают; расчёт записал в `insolation_cache` 12 месяцев из NASA POWER.
+
+**Ограничения целостности** (вставка через `psql`):
+
+```text
+INSERT ... batteries ... price 15000          → INSERT 0 1
+INSERT ... batteries ... price -10            → violates check constraint "batteries_price_check"
+INSERT ... batteries ... dod 1.50             → violates check constraint "batteries_dod_check"
+INSERT ... batteries ... type 'NiCd'          → violates check constraint "batteries_type_check"
+INSERT ... batteries ... тот же slug          → violates unique constraint "batteries_slug_key"
+INSERT ... projects  ... чужой user_id        → violates foreign key constraint "projects_user_id_fkey"
+INSERT ... insolation_cache ... month 13      → violates check constraint "insolation_cache_month_check"
+DELETE FROM users WHERE email = 'user@...'    → проект пользователя удалён каскадом
+```
+
+**Health check.**
+
+```text
+HTTP/1.1 200 OK
+{"status":"pass","app_name":"SolarCalc Pro API","version":"1.0.0","environment":"production","database":"up","uptime_seconds":62.225}
+
+docker compose stop db
+HTTP/1.1 503 Service Unavailable
+{"status":"fail","app_name":"SolarCalc Pro API","version":"1.0.0","environment":"production","database":"down","uptime_seconds":63.027}
+
+docker compose start db
+HTTP/1.1 200 OK
+{"status":"pass",...,"database":"up",...}
+```
+
+После возвращения базы приложение снова отвечает 200 без перезапуска.
+
+**Повторные попытки подключения.** Приложение перезапущено при остановленной базе,
+база включена через 8 секунд:
+
+```text
+WARNING  [DATABASE] Попытка 1/10 не удалась: failed to resolve host 'db': ... Повтор через 1 с
+WARNING  [DATABASE] Попытка 2/10 не удалась: failed to resolve host 'db': ... Повтор через 2 с
+WARNING  [DATABASE] Попытка 3/10 не удалась: failed to resolve host 'db': ... Повтор через 3 с
+INFO     [DATABASE] Подключение к postgresql://db:5432/solarcalc установлено (попытка 4)
+INFO:     Application startup complete.
+```
+
+**Сохранность данных.** До `docker compose down`: 1 пользователь, 27 аккумуляторов
+(26 из каталога и тестовый `Тестовый AGM 100 Ач`). После `down` контейнеров 0, том
+`solarcalc_pgdata` остался. После `up -d` те же 1 пользователь и 27 аккумуляторов,
+`migrate` вывел `no change`.
+
+**Откат и повторное применение.**
+
+```text
+down 1 → 1/d init_schema (71.829533ms)
+\dt    → только schema_migrations, записей о версии нет
+up     → 1/u init_schema (104.156817ms)
+\dt    → снова 6 таблиц и schema_migrations; version = 1, dirty = f
+```
+
+После повторного применения каталог загружен заново, сценарии API проходят, ошибок
+в журнале приложения нет.
+
+**Ошибки конфигурации.**
+
+```text
+$ docker run --rm -e SECRET_KEY=... -e DB_HOST=db -e DB_USER=solarcalc solarcalc-api:latest
+[CONFIG] Приложение не запущено: проверьте переменные окружения.
+  - для подключения к PostgreSQL (задан DB_HOST) не заданы переменные окружения: DB_PASSWORD, DB_NAME
+(код выхода 1)
+
+$ DB_PASSWORD= docker compose config
+required variable DB_PASSWORD is missing a value: Задайте DB_PASSWORD в .env
+```
+
+**Тесты.** `python -m pytest`: 87 тестов прошли. Добавлены проверки конфигурации `DB_*`,
+пула и экранирования пароля, повторных попыток, health check с ответами 200 и 503,
+соответствия миграции моделям.
+
+## Выводы
+
+- Схема базы версионируется вместе с кодом: одна команда `docker compose up` создаёт её
+  на любой машине, а `schema_migrations` не даёт применить миграцию дважды.
+- Ограничения в самой базе защищают данные даже от ошибок в коде приложения.
+- Compose запускает сервисы в правильном порядке, а повторные попытки подключения
+  и `/health` с ответом 503 делают приложение устойчивым к временной недоступности базы.
+- Секреты хранятся только в `.env`, который не попадает в Git.

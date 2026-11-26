@@ -7,13 +7,18 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings
+from app.core.config import Settings, describe_settings_error
+from app.db.session import database_url, engine_options
+
+SECRET = "local-test-secret-at-least-32-characters"
+DB_VARIABLES = ("DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_MAX_CONNS", "DATABASE_URL")
 
 
 @pytest.fixture
 def clean_app_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in (
-        "APP_NAME", "PROJECT_NAME", "APP_VERSION", "APP_ENV", "HTTP_HOST", "HTTP_PORT", "SECRET_KEY"
+        "APP_NAME", "PROJECT_NAME", "APP_VERSION", "APP_ENV", "HTTP_HOST", "HTTP_PORT", "SECRET_KEY",
+        *DB_VARIABLES,
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -48,3 +53,61 @@ def test_secret_has_no_source_code_default(clean_app_environment: None) -> None:
     with pytest.raises(ValidationError) as missing:
         Settings(_env_file=None)
     assert any(error["loc"] == ("secret_key",) for error in missing.value.errors())
+
+
+def test_missing_secret_is_reported_by_variable_name(clean_app_environment: None) -> None:
+    with pytest.raises(ValidationError) as missing:
+        Settings(_env_file=None)
+    assert "SECRET_KEY: не задана" in describe_settings_error(missing.value)
+
+
+def test_without_db_host_local_sqlite_is_used(
+    monkeypatch: pytest.MonkeyPatch, clean_app_environment: None
+) -> None:
+    monkeypatch.setenv("SECRET_KEY", SECRET)
+    config = Settings(_env_file=None)
+    assert config.is_sqlite and not config.uses_postgres
+    assert engine_options(config) == {"connect_args": {"check_same_thread": False}}
+
+
+def test_db_host_requires_user_password_and_name(
+    monkeypatch: pytest.MonkeyPatch, clean_app_environment: None
+) -> None:
+    monkeypatch.setenv("SECRET_KEY", SECRET)
+    monkeypatch.setenv("DB_HOST", "db")
+    monkeypatch.setenv("DB_USER", "solarcalc")
+    with pytest.raises(ValidationError) as missing:
+        Settings(_env_file=None)
+    assert "не заданы переменные окружения: DB_PASSWORD, DB_NAME" in describe_settings_error(missing.value)
+
+
+def test_postgres_connection_uses_bounded_pool_and_escapes_password(
+    monkeypatch: pytest.MonkeyPatch, clean_app_environment: None
+) -> None:
+    values = {
+        "SECRET_KEY": SECRET, "DB_HOST": "db", "DB_USER": "solarcalc",
+        "DB_PASSWORD": "p@ss:word/1", "DB_NAME": "solarcalc", "DB_MAX_CONNS": "7",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    config = Settings(_env_file=None)
+
+    url = database_url(config)
+    assert config.uses_postgres and not config.is_sqlite
+    assert (url.drivername, url.host, url.port, url.database) == ("postgresql+psycopg", "db", 5432, "solarcalc")
+    assert url.password == "p@ss:word/1"
+    assert "p%40ss%3Aword%2F1" in url.render_as_string(hide_password=False)
+    assert "p@ss" not in str(url)  # в логах пароль скрыт
+    options = engine_options(config)
+    assert options["pool_size"] == 7
+    assert options["max_overflow"] == 0
+
+
+def test_pool_size_must_be_positive(
+    monkeypatch: pytest.MonkeyPatch, clean_app_environment: None
+) -> None:
+    for name, value in {"SECRET_KEY": SECRET, "DB_MAX_CONNS": "0"}.items():
+        monkeypatch.setenv(name, value)
+    with pytest.raises(ValidationError) as invalid:
+        Settings(_env_file=None)
+    assert "DB_MAX_CONNS" in describe_settings_error(invalid.value)

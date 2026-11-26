@@ -1,8 +1,12 @@
-"""Создание таблиц и наполнение справочника стартовыми данными.
+"""Наполнение справочника оборудования стартовыми данными.
 
 Запуск:  python -m app.db.seed
+         docker compose exec app python -m app.db.seed   (PostgreSQL в Docker Compose)
 Повторный запуск безопасен: позиции сопоставляются по slug и обновляются, а не
 дублируются. Флаг --reset очищает справочник перед наполнением.
+
+На локальной SQLite команда сама создаёт таблицы. Схему PostgreSQL создают
+только SQL-миграции из каталога migrations/.
 """
 
 from __future__ import annotations
@@ -10,7 +14,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, inspect, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -21,7 +25,15 @@ from app.models import InsolationCache, Project, User  # noqa: F401
 
 
 def create_tables() -> None:
-    Base.metadata.create_all(bind=engine)
+    if settings.is_sqlite:
+        Base.metadata.create_all(bind=engine)
+        return
+    missing = [table for table in Base.metadata.tables if not inspect(engine).has_table(table)]
+    if missing:
+        raise SystemExit(
+            "Схема базы не создана: нет таблиц " + ", ".join(missing)
+            + ". Сначала примените миграции: docker compose up migrate"
+        )
 
 
 def ensure_columns() -> None:
@@ -29,9 +41,8 @@ def ensure_columns() -> None:
 
     `create_all` создаёт недостающие таблицы, но не меняет существующие: на уже
     заполненном файле SQLite новое поле молча отсутствует, и любой запрос к
-    справочнику падает. Базовой миграции у проекта пока нет — Alembic ведёт
-    только PostgreSQL, — поэтому локальную схему подтягивает та же команда, что
-    и данные: `python -m app.db.seed`.
+    справочнику падает. Схему PostgreSQL ведут миграции, а локальную SQLite
+    подтягивает та же команда, что и данные: `python -m app.db.seed`.
     """
     if not settings.is_sqlite:
         return

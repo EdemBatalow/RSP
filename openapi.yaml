@@ -8,7 +8,7 @@ paths:
     get:
       tags:
       - Сервис
-      summary: Проверка доступности
+      summary: Проверка состояния сервиса и базы данных
       operationId: health_health_get
       responses:
         '200':
@@ -16,17 +16,28 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                title: Response Health Health Get
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: База данных недоступна
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
   /api/v1/health:
     get:
       tags:
       - Сервис
-      summary: Проверка доступности сервиса
+      summary: Проверка состояния сервиса и базы данных
       operationId: health_api_v1_health_get
       responses:
         '200':
           description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: База данных недоступна
           content:
             application/json:
               schema:
@@ -370,6 +381,7 @@ paths:
             application/json:
               schema:
                 items:
+                  additionalProperties: true
                   type: object
                 type: array
                 title: Response List System Types Api V1 Reference System Types Get
@@ -386,6 +398,7 @@ paths:
             application/json:
               schema:
                 items:
+                  additionalProperties: true
                   type: object
                 type: array
                 title: Response List Battery Types Api V1 Reference Battery Types Get
@@ -417,16 +430,16 @@ paths:
         required: true
         schema:
           type: number
-          maximum: 85.0
-          minimum: -85.0
+          maximum: 85
+          minimum: -85
           title: Latitude
       - name: longitude
         in: query
         required: true
         schema:
           type: number
-          maximum: 180.0
-          minimum: -180.0
+          maximum: 180
+          minimum: -180
           title: Longitude
       - name: use_remote
         in: query
@@ -446,6 +459,7 @@ paths:
             application/json:
               schema:
                 type: object
+                additionalProperties: true
                 title: Response Insolation Api V1 Reference Insolation Get
         '422':
           description: Ошибка валидации входных данных
@@ -1971,10 +1985,11 @@ components:
       properties:
         status:
           type: string
-          title: Status
-          default: pass
           enum:
           - pass
+          - fail
+          title: Status
+          description: pass — сервис готов к работе, fail — база данных недоступна
         app_name:
           type: string
           title: App Name
@@ -1984,15 +1999,24 @@ components:
         environment:
           type: string
           title: Environment
+        database:
+          type: string
+          enum:
+          - up
+          - down
+          title: Database
+          description: Результат запроса SELECT 1 к базе данных
         uptime_seconds:
           type: number
           minimum: 0.0
           title: Uptime Seconds
       type: object
       required:
+      - status
       - app_name
       - version
       - environment
+      - database
       - uptime_seconds
       title: HealthResponse
     InverterCreate:
@@ -2285,11 +2309,13 @@ components:
           title: Title
           default: Новый расчёт
         input_data:
+          additionalProperties: true
           type: object
           title: Input Data
         calculation_result:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2297,7 +2323,8 @@ components:
           title: Calculation Result
         equipment_selection:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2305,7 +2332,8 @@ components:
           title: Equipment Selection
         roof_layout:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2323,11 +2351,13 @@ components:
           type: string
           title: Title
         input_data:
+          additionalProperties: true
           type: object
           title: Input Data
         calculation_result:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2335,7 +2365,8 @@ components:
           title: Calculation Result
         equipment_selection:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2343,7 +2374,8 @@ components:
           title: Equipment Selection
         roof_layout:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2438,7 +2470,8 @@ components:
           title: Title
         input_data:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2446,7 +2479,8 @@ components:
           title: Input Data
         calculation_result:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2454,7 +2488,8 @@ components:
           title: Calculation Result
         equipment_selection:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:
@@ -2462,7 +2497,8 @@ components:
           title: Equipment Selection
         roof_layout:
           anyOf:
-          - type: object
+          - additionalProperties: true
+            type: object
           - type: string
             nullable: true
             enum:

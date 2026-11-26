@@ -336,8 +336,8 @@ JWT и сохраняет существующий файл. `.env`, завис�
 
 `GET /api/v1/health` возвращает `200 OK` и JSON с `status`, `app_name`, `version`,
 `environment`, `uptime_seconds`. Время измеряется монотонными часами. Проверка
-доступности процесса работает без авторизации, запросов к БД и NASA.
-`GET /health` сохранён с прежними полями `status: ok` и `database`.
+работает без авторизации и запросов к NASA. В ЛР №5 она дополнена проверкой базы
+данных (см. ниже).
 
 Подробный отчёт: [ЛР №3](lab/03-layered/README.md).
 
@@ -355,3 +355,29 @@ Backend упакован в Docker-образ. `Dockerfile` в корне реп
 сборки `.env`, локальные окружения, тесты, фронтенд и документацию.
 
 Подробный отчёт: [ЛР №4](lab/04-docker/README.md).
+
+# Лабораторная работа №5: PostgreSQL, миграции и Docker Compose
+
+Схема PostgreSQL описана SQL-миграцией `migrations/000001_init_schema` (файлы `.up.sql`
+и `.down.sql`) по текущей ER-диаграмме из ЛР №1: таблицы `users`, `projects`,
+`solar_panels`, `inverters`, `batteries`, `insolation_cache` с первичными и внешними
+ключами, ограничениями `NOT NULL`, `UNIQUE`, `CHECK` и индексом на внешнем ключе
+`projects.user_id`. Миграции применяет golang-migrate и ведёт их учёт в таблице
+`schema_migrations`.
+
+`docker-compose.yml` описывает три сервиса: `db` (PostgreSQL 16, именованный том `pgdata`,
+проверка `pg_isready`), `migrate` (одноразовое применение миграций после готовности `db`)
+и `app` (образ из ЛР №4, стартует после успешного завершения `migrate`). Пароли и ключ JWT
+берутся из корневого `.env`, который не хранится в Git; шаблон — `.env.example`.
+
+Модуль `app/core/config.py` читает `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`,
+`DB_MAX_CONNS` и прекращает запуск с понятным сообщением, если обязательная переменная
+не задана. `app/db/session.py` открывает пул соединений размером `DB_MAX_CONNS` без
+переполнения и при старте до 10 раз повторяет подключение с растущей паузой. Без
+`DB_HOST` приложение по-прежнему работает на SQLite.
+
+`/health` и `/api/v1/health` выполняют `SELECT 1` через пул: `200 OK` и `database: up`,
+если база отвечает, `503 Service Unavailable` и `database: down`, если нет. Проверка
+базы реализована портом `DatabaseProbe` в сервисном слое и адаптером в `app/db/health.py`.
+
+Подробный отчёт: [ЛР №5](lab/05-postgres-compose/README.md).

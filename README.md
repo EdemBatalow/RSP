@@ -32,6 +32,9 @@ SolarCalc Pro/
 ├── COPY.md                весь текст интерфейса на русском
 ├── Dockerfile             образ бэкенда: двухэтапная сборка на python:3.14-slim
 ├── .dockerignore          что не отправлять в Docker при сборке образа
+├── docker-compose.yml     PostgreSQL, миграции и бэкенд одной командой
+├── .env.example           шаблон настроек Docker Compose; рабочий .env не в Git
+├── migrations/            SQL-миграции схемы PostgreSQL (golang-migrate)
 ├── lab/                   отчёты по лабораторным работам
 ├── backend/               FastAPI + SQLAlchemy: расчёты, каталог, проекты, авторизация
 │   ├── app/
@@ -44,8 +47,7 @@ SolarCalc Pro/
 │   │   ├── services/      бизнес-сценарии, расчётное ядро, интерфейсы хранения
 │   │   ├── repositories/  SQL-запросы и сохранение данных
 │   │   └── integrations/  адаптер внешнего API NASA POWER
-│   ├── tests/             регрессионные тесты расчётного ядра
-│   └── alembic/           миграции
+│   └── tests/             регрессионные тесты расчётного ядра
 └── frontend/              Next.js 15 + TypeScript + Tailwind 4
     └── src/
         ├── app/           маршруты: /, /calculator, /calculator/roof, /projects, /admin, /login
@@ -58,8 +60,8 @@ SolarCalc Pro/
 
 ## Быстрый старт
 
-Нужны **Python 3.11+** и **Node.js 20+**. PostgreSQL не обязателен — по умолчанию
-используется SQLite.
+Нужны **Python 3.11+** и **Node.js 20+**. PostgreSQL не обязателен: без него бэкенд
+работает на SQLite. Бэкенд вместе с PostgreSQL запускается через Docker Compose (шаг 4).
 
 ### 1. Backend
 
@@ -103,6 +105,18 @@ docker run -d --name solarcalc-api -p 8000:8000 -e SECRET_KEY=<строка от
 
 Лабораторная №4: [Dockerfile, запуск и проверка](lab/04-docker/README.md).
 
+### 4. Backend и PostgreSQL в Docker Compose
+
+```bash
+python scripts/init_env.py     # .env со случайными паролем базы и ключом JWT
+docker compose up --build -d   # db → migrate → app
+docker compose exec app python -m app.db.seed   # наполнить каталог
+```
+
+Бэкенд доступен на <http://localhost:8000>, PostgreSQL — на `localhost:5432`; оба порта
+открыты только для этой машины. Лабораторная №5:
+[миграции, Docker Compose и проверка](lab/05-postgres-compose/README.md).
+
 > **Если pip или npm не могут скачать пакеты.** При системном SOCKS-прокси в Windows pip
 > сообщает `Missing dependencies for SOCKS support`. Обходится без изменения настроек
 > системы: `set NO_PROXY=pypi.org,files.pythonhosted.org,pypi.python.org` перед `pip install`.
@@ -118,7 +132,11 @@ docker run -d --name solarcalc-api -p 8000:8000 -e SECRET_KEY=<строка от
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
-| `DATABASE_URL` | `sqlite:///backend/solarcalc.db` | Строка подключения к базе |
+| `DB_HOST` | — | Хост PostgreSQL; если задан, приложение работает с PostgreSQL |
+| `DB_PORT` | `5432` | Порт PostgreSQL |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Обязательны при `DB_HOST` | Пользователь, пароль и имя базы |
+| `DB_MAX_CONNS` | `10` | Предельный размер пула соединений |
+| `DATABASE_URL` | `sqlite:///backend/solarcalc.db` | Строка подключения, если `DB_HOST` не задан |
 | `APP_NAME` | `SolarCalc Pro API` | Название сервиса |
 | `APP_VERSION` | `1.0.0` | Версия API |
 | `APP_ENV` | `development` | Окружение: development, testing, production |
@@ -134,28 +152,26 @@ docker run -d --name solarcalc-api -p 8000:8000 -e SECRET_KEY=<строка от
 без секретов. Переменные процесса имеют приоритет над `.env`. После смены `SECRET_KEY`
 необходимо войти в аккаунт снова.
 
-### Переход на PostgreSQL
+### PostgreSQL
 
-```bash
-# .env
-DATABASE_URL=postgresql+psycopg://solarcalc:solarcalc@localhost:5432/solarcalc
-```
+Схему PostgreSQL создают только SQL-миграции из каталога `migrations/`. Их применяет
+сервис `migrate` (golang-migrate) при каждом `docker compose up`: новые миграции
+накатываются, уже применённые пропускаются. На SQLite схема создаётся автоматически
+при старте.
 
-Модели переносимы: `JSONB` подставляется только на PostgreSQL, на SQLite используется `JSON`,
-`UUID` работает на обеих СУБД. На SQLite схема создаётся автоматически при старте; для
-PostgreSQL:
+С PostgreSQL приложение работает через пул соединений размером `DB_MAX_CONNS`. При старте
+оно до 10 раз пытается подключиться к базе с растущей паузой, а `/health` отвечает 503,
+пока база недоступна.
 
-```bash
-alembic revision --autogenerate -m "initial"
-alembic upgrade head
-python -m app.db.seed
-```
+Чтобы запустить бэкенд с этой машины (`python -m app`) на базе из Docker Compose, задайте
+в `backend/.env` `DB_HOST=localhost` и значения `DB_*` из корневого `.env`.
 
 ### Наполнение каталога
 
 ```bash
 python -m app.db.seed           # добавить или обновить позиции по slug
 python -m app.db.seed --reset   # очистить каталог и залить заново
+docker compose exec app python -m app.db.seed   # то же для PostgreSQL в Docker Compose
 ```
 
 Дальше каталог правится через админку `/admin` — она доступна первому
@@ -290,7 +306,7 @@ API происходит для точки один раз.
 
 | Метод | URL | Назначение |
 |---|---|---|
-| GET | `/api/v1/health` | Доступность процесса, название, версия, окружение и uptime |
+| GET | `/api/v1/health` | Состояние сервиса и базы: 200 или 503, если база недоступна |
 | POST | `/api/v1/calculate` | Основной расчёт системы |
 | POST | `/api/v1/calculate/tilt` | Оптимальный угол и потери от ориентации |
 | GET | `/api/v1/equipment/panels` | Список панелей |
@@ -335,8 +351,9 @@ python -m pytest -p no:cacheprovider
 ```
 
 Тесты покрывают расчётное ядро, подбор, HTTP API, авторизацию, права доступа,
-проекты, кэш, конфигурацию и health check. Также проверяются границы слоёв:
-сервисы не импортируют FastAPI, SQLAlchemy и HTTP-клиент, а маршруты не содержат SQL.
+проекты, кэш, конфигурацию, повторные подключения к базе и health check. Также
+проверяются границы слоёв (сервисы не импортируют FastAPI, SQLAlchemy и HTTP-клиент,
+а маршруты не содержат SQL) и соответствие SQL-миграций моделям SQLAlchemy.
 
 Проверка типов фронтенда:
 

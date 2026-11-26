@@ -38,6 +38,10 @@ backend/pytest.ini
 backend/requirements-dev.txt
 scripts
 
+# Миграции применяет отдельный сервис migrate, в образ приложения они не входят
+migrations
+docker-compose.yml
+
 # Не нужно серверу: фронтенд, документация и отчёты
 frontend
 lab

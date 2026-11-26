@@ -116,5 +116,5 @@ docker rm solarcalc-api
 - Вариант с `-p 8080:8080 -e HTTP_PORT=8080` отвечает на
   `http://localhost:8080/api/v1/health`.
 - Без `SECRET_KEY` контейнер сразу завершается с ошибкой
-  `secret_key Field required`.
+  `SECRET_KEY: не задана` (до ЛР №5 — `secret_key Field required`).
 - `docker stop` завершает контейнер за 1 секунду с кодом 0.

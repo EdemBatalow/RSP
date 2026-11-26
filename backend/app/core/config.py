@@ -1,8 +1,14 @@
 """Конфигурация приложения.
 
 Все настройки читаются из переменных окружения или файла `.env` в корне backend.
-Локальная база — SQLite-файл рядом с проектом. SECRET_KEY обязателен:
+Переменные процесса имеют приоритет над `.env`. SECRET_KEY обязателен:
 scripts/init_env.py создаёт .env со случайным ключом, не попадающим в Git.
+
+База данных выбирается так:
+- задан DB_HOST — PostgreSQL, параметры берутся из DB_HOST, DB_PORT, DB_USER,
+  DB_PASSWORD, DB_NAME, DB_MAX_CONNS; без DB_USER, DB_PASSWORD или DB_NAME
+  приложение не запускается;
+- DB_HOST не задан — строка DATABASE_URL, по умолчанию локальный файл SQLite.
 """
 
 from __future__ import annotations
@@ -12,7 +18,7 @@ import json
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -36,8 +42,16 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     debug: bool = True
 
-    # --- база данных ---
-    # PostgreSQL:  postgresql+psycopg://user:pass@localhost:5432/solarcalc
+    # --- PostgreSQL ---
+    db_host: str | None = None
+    db_port: int = Field(default=5432, ge=1, le=65535)
+    db_user: str | None = None
+    db_password: str | None = Field(default=None, repr=False)
+    db_name: str | None = None
+    # Предельный размер пула соединений: больше приложение не откроет.
+    db_max_conns: int = Field(default=10, ge=1, le=100)
+
+    # --- база без DB_HOST ---
     # SQLite:      sqlite:///./solarcalc.db
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'solarcalc.db').as_posix()}"
 
@@ -73,14 +87,44 @@ class Settings(BaseSettings):
             return [item.strip() for item in value.split(",") if item.strip()]
         return value
 
+    @model_validator(mode="after")
+    def _require_postgres_settings(self) -> Settings:
+        if not self.db_host:
+            return self
+        required = {"DB_USER": self.db_user, "DB_PASSWORD": self.db_password, "DB_NAME": self.db_name}
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            raise ValueError(
+                "для подключения к PostgreSQL (задан DB_HOST) не заданы переменные окружения: "
+                + ", ".join(missing)
+            )
+        return self
+
+    @property
+    def uses_postgres(self) -> bool:
+        return bool(self.db_host)
+
     @property
     def is_sqlite(self) -> bool:
-        return self.database_url.startswith("sqlite")
+        return not self.uses_postgres and self.database_url.startswith("sqlite")
+
+
+def describe_settings_error(error: ValidationError) -> str:
+    """Короткое сообщение об ошибке настроек: имя переменной и что с ней не так."""
+    lines = ["[CONFIG] Приложение не запущено: проверьте переменные окружения."]
+    for item in error.errors():
+        name = str(item["loc"][0]).upper() if item["loc"] else ""
+        message = "не задана" if item["type"] == "missing" else item["msg"].removeprefix("Value error, ")
+        lines.append(f"  - {name}: {message}" if name else f"  - {message}")
+    return "\n".join(lines)
 
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    try:
+        return Settings()
+    except ValidationError as error:
+        raise SystemExit(describe_settings_error(error)) from None
 
 
 settings = get_settings()

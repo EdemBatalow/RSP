@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -18,12 +19,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1 import api_router
+from app.api.v1 import health as health_api
 from app.core.config import settings
 from app.core.errors import (
     ApplicationError, AuthenticationError, ConflictError, InputValidationError,
     NotFoundError, PermissionDeniedError,
 )
-from app.db.session import Base, engine
+from app.db.health import EngineDatabaseProbe
+from app.db.session import Base, engine, wait_for_database
 from app.models import Battery, InsolationCache, Inverter, Project, SolarPanel, User  # noqa: F401
 from app.services.health import HealthService
 
@@ -31,14 +34,25 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(messa
 logger = logging.getLogger("solarcalc")
 
 
+def build_health_service() -> HealthService:
+    return HealthService(
+        settings.project_name, settings.app_version, settings.app_env,
+        database=EngineDatabaseProbe(engine),
+    )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.health_service = HealthService(settings.project_name, settings.app_version, settings.app_env)
-    # На локальной SQLite создаём схему на старте; для PostgreSQL миграции ведёт Alembic.
+    app.state.health_service = build_health_service()
     if settings.is_sqlite:
+        # Локальная SQLite создаёт схему сама; схему PostgreSQL ведут миграции в migrations/.
         Base.metadata.create_all(bind=engine)
         logger.info("Схема SQLite готова: %s", settings.database_url)
+    else:
+        logger.info("[CONFIG] Переменные окружения загружены, пул до %d соединений", settings.db_max_conns)
+        await asyncio.to_thread(wait_for_database)
     yield
+    engine.dispose()
 
 
 app = FastAPI(
@@ -52,7 +66,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
-app.state.health_service = HealthService(settings.project_name, settings.app_version, settings.app_env)
+app.state.health_service = build_health_service()
 
 app.add_middleware(
     CORSMiddleware,
@@ -91,12 +105,6 @@ async def validation_handler(request: Request, exc: RequestValidationError) -> J
     )
 
 
-@app.get("/health", tags=["Сервис"], summary="Проверка доступности")
-def health(request: Request) -> dict[str, object]:
-    return {
-        **request.app.state.health_service.snapshot(),
-        "status": "ok", "database": "sqlite" if settings.is_sqlite else "postgresql",
-    }
-
-
+# /health без префикса отвечает так же, как /api/v1/health.
+app.include_router(health_api.router)
 app.include_router(api_router, prefix=settings.api_v1_prefix)

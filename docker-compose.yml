@@ -1,0 +1,68 @@
+# Инфраструктура SolarCalc Pro: PostgreSQL, миграции схемы и бэкенд.
+#
+# Запуск:  python scripts/init_env.py      (создаёт .env со случайными паролем и ключом)
+#          docker compose up --build -d
+#
+# Пароли и ключи берутся из файла .env рядом с этим файлом; .env в Git не попадает.
+
+name: solarcalc
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:?Задайте DB_USER в .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Задайте DB_PASSWORD в .env}
+      POSTGRES_DB: ${DB_NAME:?Задайте DB_NAME в .env}
+    ports:
+      # Только с этой машины: база не открывается в сеть.
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Проверка по TCP: при первой инициализации временный сервер PostgreSQL
+      # слушает только сокет, и проверка без -h сообщила бы о готовности раньше времени.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    image: migrate/migrate:v4.18.1
+    volumes:
+      - ./migrations:/migrations:ro
+    command:
+      - "-path=/migrations"
+      - "-database=postgres://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?sslmode=disable"
+      - "up"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: solarcalc-api:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8000}:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Задайте SECRET_KEY в .env}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+      DB_MAX_CONNS: ${DB_MAX_CONNS:-10}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
