@@ -135,7 +135,9 @@ export function StepResult({ result }: { result: CalculationResult }) {
           ) : (
             <p className="type-body mt-6 max-w-[44ch] text-graphite-700">
               {battery.module_count ? `${battery.module_count} АКБ` : 'Аккумуляторы'} на{' '}
-              {num(battery.nominal_kwh, 1)} кВт·ч и инвертор {num(inverter.power_kw, 1)} кВт. Когда
+              {num(battery.nominal_kwh, 1)} кВт·ч и инвертор{' '}
+              {inverter.name ? `${inverter.name} на ` : ''}
+              {num(inverter.power_kw, 1)} кВт. Когда
               отключат свет, приборы на {num(battery.essential_load_w ?? 0, 0)} Вт проработают
               около {num(backupHours ?? 0, 1)} ч, а заряжаются аккумуляторы от сети.
             </p>
@@ -159,7 +161,9 @@ export function StepResult({ result }: { result: CalculationResult }) {
             <dl className="grid grid-cols-2 gap-x-8 gap-y-7 border-t border-[var(--rule)] pt-7 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
               <Headline
                 label="Аккумуляторов"
-                value={<Live value={battery.module_count ?? 0} duration={700} />}
+                value={
+                  battery.module_count ? <Live value={battery.module_count} duration={700} /> : '—'
+                }
                 unit={battery.module_name ?? `${battery.system_voltage} В`}
               />
               <Headline

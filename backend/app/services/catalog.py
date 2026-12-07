@@ -117,6 +117,7 @@ class CatalogService:
             panel_id=values["panel_id"],
             inverter_id=values["inverter_id"],
             battery_id=values["battery_id"],
+            battery_count=values.get("battery_count"),
         )
 
     def configurations(

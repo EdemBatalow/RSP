@@ -1364,6 +1364,36 @@ components:
             - null
           title: Panel Id
           description: Модель панели из справочника
+        inverter_id:
+          anyOf:
+          - type: integer
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Inverter Id
+          description: Модель инвертора из справочника; null — подобрать автоматически
+        battery_id:
+          anyOf:
+          - type: integer
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Battery Id
+          description: Модель аккумулятора из справочника; null — подобрать автоматически
+        battery_count:
+          anyOf:
+          - type: integer
+            maximum: 4.0
+            minimum: 1.0
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Battery Count
+          description: Число аккумуляторов в блоке резерва; null — подобрать автоматически. Округляется до целых цепочек под
+            напряжение шины
         panel_count_override:
           anyOf:
           - type: integer
@@ -1904,6 +1934,16 @@ components:
             enum:
             - null
           title: Battery Id
+        battery_count:
+          anyOf:
+          - type: integer
+            maximum: 4.0
+            minimum: 1.0
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Battery Count
       type: object
       required:
       - pv_power_kw
@@ -3613,6 +3653,22 @@ components:
       title: BatteryOut
     app__schemas__calculator__InverterOut:
       properties:
+        name:
+          anyOf:
+          - type: string
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Name
+        required_power_kw:
+          anyOf:
+          - type: number
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Required Power Kw
         power_kw:
           type: number
           title: Power Kw

@@ -94,10 +94,12 @@ interface CalculatorState {
   essentialLoadW: number;
   tariff: number;
 
-  /* --- 07 оборудование: модели, выбранные вручную вместо подобранных --- */
+  /* --- 05/07 оборудование: модели, выбранные вручную вместо подобранных --- */
   panelId: number | null;
   inverterId: number | null;
   batteryId: number | null;
+  /** Число аккумуляторов в блоке резерва; null — подобрать автоматически. */
+  batteryCount: number | null;
 
   /* --- 06–08 результат --- */
   result: CalculationResult | null;
@@ -147,6 +149,9 @@ interface CalculatorState {
   setEssentialLoadW: (value: number) => void;
   setTariff: (value: number) => void;
   setPanelId: (value: number | null) => void;
+  setInverterId: (value: number | null) => void;
+  setBatteryId: (value: number | null) => void;
+  setBatteryCount: (value: number | null) => void;
 
   loadConfigurations: (force?: boolean) => Promise<void>;
   chooseConfiguration: (key: string) => void;
@@ -222,6 +227,7 @@ function signatureOf(state: CalculatorState): string {
     state.panelId,
     state.inverterId,
     state.batteryId,
+    state.batteryCount,
     state.panelCountOverride,
   ]);
 }
@@ -256,6 +262,7 @@ const INITIAL = {
   panelId: null as number | null,
   inverterId: null as number | null,
   batteryId: null as number | null,
+  batteryCount: null as number | null,
 
   result: null as CalculationResult | null,
   selection: null as EquipmentSelection | null,
@@ -408,6 +415,9 @@ export const useCalculator = create<CalculatorState>()(
         set({ essentialLoadW: Math.max(50, Math.min(20000, Math.round(essentialLoadW) || 0)) }),
       setTariff: (tariff) => set({ tariff: Math.max(0.5, tariff) }),
       setPanelId: (panelId) => set({ panelId }),
+      setInverterId: (inverterId) => set({ inverterId }),
+      setBatteryId: (batteryId) => set({ batteryId }),
+      setBatteryCount: (batteryCount) => set({ batteryCount }),
 
       /* -------------------------------------------------------- навигация */
 
@@ -513,6 +523,9 @@ export const useCalculator = create<CalculatorState>()(
             tilt: state.useOptimalTilt ? null : state.tilt,
           },
           panel_id: state.panelId,
+          inverter_id: state.inverterId,
+          battery_id: state.batteryId,
+          battery_count: state.batteryCount,
           panel_count_override: state.panelCountOverride,
           tariff_rub_kwh: state.tariff,
         };
@@ -611,9 +624,9 @@ export const useCalculator = create<CalculatorState>()(
         if (kind === 'inverter') set({ inverterId: id });
         if (kind === 'batteries') set({ batteryId: id });
 
-        // Смена панели меняет и саму станцию: количество модулей считается по её
-        // мощности. Остальные позиции на расчёт не влияют.
-        if (kind === 'panels') await get().runCalculation();
+        // Любая модель меняет и расчёт: панель — число модулей, инвертор —
+        // напряжение шины, аккумулятор — состав блока и часы резерва.
+        await get().runCalculation();
         await get().loadConfigurations(true);
       },
 
@@ -659,6 +672,7 @@ export const useCalculator = create<CalculatorState>()(
         panelId: state.panelId,
         inverterId: state.inverterId,
         batteryId: state.batteryId,
+        batteryCount: state.batteryCount,
         result: state.result,
         configKey: state.configKey,
         selection: state.selection,

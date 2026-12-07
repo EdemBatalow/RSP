@@ -58,6 +58,10 @@ export interface CalculationRequest {
   autonomy_days: number;
   backup_hours: number;
   essential_load_w: number;
+  /** Модели из каталога, выбранные вручную; null — подобрать автоматически. */
+  inverter_id?: number | null;
+  battery_id?: number | null;
+  battery_count?: number | null;
   system_type: SystemType;
   battery_chemistry: Chemistry;
   region_slug?: string | null;
@@ -151,6 +155,8 @@ export interface CalculationResult {
     bank_nominal_kwh: number | null;
   };
   inverter: {
+    name?: string | null;
+    required_power_kw?: number | null;
     power_kw: number;
     peak_power_kw: number;
     type: string;

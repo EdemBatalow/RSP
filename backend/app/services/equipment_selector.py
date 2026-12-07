@@ -250,6 +250,7 @@ def select_batteries(
     chemistry: str | None = None,
     battery_id: int | None = None,
     max_modules: int | None = None,
+    count: int | None = None,
 ) -> tuple[SelectionItem, dict[str, int]] | None:
     """Подбор батарейного блока под требуемую полезную энергию.
 
@@ -293,7 +294,7 @@ def select_batteries(
             # блоков берём самый дешёвый, которого хватает, иначе самый ёмкий.
             plan = plan_battery_bank(
                 required_usable_kwh, system_voltage, [as_module(item) for item in candidates],
-                max_modules,
+                max_modules, count=count,
             )
             planned = (
                 next((item for item in candidates if item.id == plan.module.id), None)
@@ -331,6 +332,8 @@ def select_batteries(
     series = max(1, system_voltage // chosen.voltage)
     string_kwh = series * chosen.capacity_ah * chosen.voltage / 1000.0
     strings = max(1, math.ceil(required_nominal_kwh / string_kwh)) if string_kwh else 1
+    if count is not None:
+        strings = max(1, count // series)
     if max_modules is not None:
         strings = min(strings, max(1, max_modules // series))
     quantity = series * strings
@@ -425,6 +428,7 @@ def select_equipment(
     panel_id: int | None = None,
     inverter_id: int | None = None,
     battery_id: int | None = None,
+    battery_count: int | None = None,
 ) -> dict[str, object]:
     """Комплект оборудования под рассчитанные параметры станции."""
     panels = select_panels(repository, pv_power_w, panel_id)
@@ -447,6 +451,7 @@ def select_equipment(
     batteries = select_batteries(
         repository, battery_usable_kwh, system_voltage, chemistry, battery_id,
         max_modules=battery_module_limit(system_type),
+        count=battery_count if battery_module_limit(system_type) else None,
     )
 
     panels_payload = _panel_payload(panels) if panels else None

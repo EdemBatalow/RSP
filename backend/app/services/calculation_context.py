@@ -21,11 +21,18 @@ from app.services.calculations import (
     BatteryModule,
     CalculationInput,
     Device,
+    InverterChoice,
     calculate_tilt_losses,
     run_calculation,
 )
-from app.services.equipment_ports import EquipmentRepository, PanelRecord
+from app.services.equipment_ports import (
+    BatteryRecord,
+    EquipmentRepository,
+    InverterRecord,
+    PanelRecord,
+)
 from app.services.equipment_selector import (
+    as_module,
     get_battery_modules,
     get_price_hints,
     get_reference_battery,
@@ -61,6 +68,9 @@ class CalculationParameters(Protocol):
     system_type: str
     roof: RoofParameters
     panel_count_override: int | None
+    inverter_id: int | None
+    battery_id: int | None
+    battery_count: int | None
     tariff_rub_kwh: float
     monthly_consumption_kwh: list[float] | None
     backup_hours: float
@@ -109,10 +119,38 @@ def build_calculation_input(
     else:
         panel = get_reference_panel(equipment)
 
-    # Модуль АКБ выбранного типа — чтобы показать количество батарей уже на шаге
-    # результата. Если такого типа в справочнике нет, остаётся None и расчёт
-    # предупредит пользователя о замене на шаге подбора.
-    reference_battery = get_reference_battery(equipment, payload.battery_chemistry)
+    # Аккумуляторы: выбранная модель или модули выбранного типа из каталога.
+    # Если такого типа в каталоге нет, блок собирается из того, что есть, —
+    # интерфейс и так предлагает только имеющиеся типы.
+    chemistry = payload.battery_chemistry
+    if payload.battery_id is not None:
+        chosen_battery = cast(BatteryRecord | None, equipment.get_item("batteries", payload.battery_id))
+        if chosen_battery is None or not chosen_battery.is_active:
+            raise NotFoundError("Модель аккумулятора не найдена")
+        chemistry = chosen_battery.type
+        battery_modules = [as_module(chosen_battery)]
+        reference_battery = chosen_battery
+    else:
+        battery_modules = get_battery_modules(equipment, chemistry)
+        if not battery_modules:
+            available = get_reference_battery(equipment, None)
+            if available is not None:
+                chemistry = available.type
+                battery_modules = get_battery_modules(equipment, chemistry)
+        reference_battery = get_reference_battery(equipment, chemistry)
+
+    inverter_choice: InverterChoice | None = None
+    if payload.inverter_id is not None:
+        chosen_inverter = cast(InverterRecord | None, equipment.get_item("inverters", payload.inverter_id))
+        if chosen_inverter is None or not chosen_inverter.is_active:
+            raise NotFoundError("Модель инвертора не найдена")
+        inverter_choice = InverterChoice(
+            name=chosen_inverter.name,
+            power_w=float(chosen_inverter.power_w),
+            peak_power_w=float(chosen_inverter.peak_power_w) if chosen_inverter.peak_power_w else None,
+            battery_voltage=chosen_inverter.battery_voltage,
+        )
+
     battery_module = (
         BatteryModule(
             name=reference_battery.name,
@@ -145,7 +183,7 @@ def build_calculation_input(
         manual_daily_kwh=payload.manual_daily_kwh,
         autonomy_days=payload.autonomy_days,
         system_type=payload.system_type,
-        battery_chemistry=payload.battery_chemistry,
+        battery_chemistry=chemistry,
         latitude=latitude,
         longitude=longitude,
         azimuth=payload.roof.azimuth,
@@ -163,7 +201,9 @@ def build_calculation_input(
         backup_hours=payload.backup_hours,
         essential_load_w=payload.essential_load_w,
         # Из этих модулей собирается блок резерва на часы отключения.
-        battery_modules=get_battery_modules(equipment, payload.battery_chemistry),
+        battery_modules=battery_modules,
+        battery_count=payload.battery_count,
+        inverter=inverter_choice,
     )
 
 

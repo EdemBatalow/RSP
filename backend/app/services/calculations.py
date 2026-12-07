@@ -224,12 +224,16 @@ def plan_battery_bank(
     system_voltage: int,
     modules: list[BatteryModule],
     max_modules: int | None = None,
+    count: int | None = None,
 ) -> BankPlan | None:
     """Самый дешёвый блок, который отдаёт нагрузке нужную энергию.
 
     max_modules ограничивает число аккумуляторов. Если ни один модуль не набирает
     нужную энергию в этих пределах, берётся самый ёмкий блок из допустимых, и план
     помечается как урезанный: человек должен увидеть, на сколько часов его хватит.
+
+    count — число аккумуляторов, выбранное человеком. Оно округляется до целых
+    цепочек: на шине 48 В из батарей по 12 В меньше четырёх не собрать.
     """
     plans: list[BankPlan] = []
     for module in modules:
@@ -240,7 +244,9 @@ def plan_battery_bank(
             continue
         string_usable = series * module.nominal_kwh * module.efficiency
         needed = max(1, math.ceil(required_usable_kwh / string_usable - 1e-9))
-        strings = needed if max_modules is None else min(needed, max(1, max_modules // series))
+        strings = needed if count is None else max(1, count // series)
+        if max_modules is not None:
+            strings = min(strings, max(1, max_modules // series))
         plans.append(BankPlan(module, series, strings, capped=strings < needed))
 
     if not plans:
@@ -258,6 +264,16 @@ def battery_module_limit(system_type: str) -> int | None:
     if profile is not None and profile.battery_sizing == "hours":
         return MAX_BACKUP_BATTERY_MODULES
     return None
+
+
+@dataclass(frozen=True)
+class InverterChoice:
+    """Модель инвертора, выбранная человеком: она задаёт мощность и напряжение шины."""
+
+    name: str
+    power_w: float
+    peak_power_w: float | None = None
+    battery_voltage: int | None = None
 
 
 @dataclass
@@ -779,6 +795,10 @@ class CalculationInput:
     essential_load_w: float = DEFAULT_ESSENTIAL_LOAD_W
     #: Аккумуляторы выбранного типа из справочника: из них собирается блок резерва.
     battery_modules: list[BatteryModule] = field(default_factory=list)
+    #: Число аккумуляторов, выбранное человеком (резерв на часы отключения).
+    battery_count: int | None = None
+    #: Инвертор, выбранный человеком вместо автоматического подбора.
+    inverter: InverterChoice | None = None
 
 
 def run_calculation(data: CalculationInput) -> dict[str, object]:
@@ -837,11 +857,18 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
         else:
             inverter_power_w = max(inverter_power_w, array_power_kw * 1000.0 * 0.6)
         surge_w = max(consumption.surge_load_w, inverter_power_w * 2)
+    required_inverter_w = inverter_power_w
+    system_voltage = choose_system_voltage(inverter_power_w, array_power_kw * 1000.0)
+    if data.inverter is not None:
+        # Выбранный аппарат задаёт и мощность, и напряжение батарейной шины.
+        inverter_power_w = float(data.inverter.power_w)
+        surge_w = float(data.inverter.peak_power_w or data.inverter.power_w * 2)
+        if data.inverter.battery_voltage:
+            system_voltage = int(data.inverter.battery_voltage)
     inverter_power_kw = round(inverter_power_w / 1000.0, 2)
     inverter_peak_kw = round(surge_w / 1000.0, 2)
 
     # --- аккумуляторы ---
-    system_voltage = choose_system_voltage(inverter_power_w, array_power_kw * 1000.0)
     required_usable_kwh = 0.0
     if profile.battery_sizing == "days":
         battery = calculate_battery_capacity(
@@ -889,7 +916,7 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
     bank_plan = (
         plan_battery_bank(
             required_usable_kwh, battery.system_voltage, data.battery_modules,
-            MAX_BACKUP_BATTERY_MODULES,
+            MAX_BACKUP_BATTERY_MODULES, count=data.battery_count,
         )
         if battery.required and profile.battery_sizing == "hours" and required_usable_kwh > 0
         else None
@@ -965,6 +992,9 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
         backup_hours_actual=backup_hours_actual,
         essential_load_w=data.essential_load_w,
         autonomy_days=data.autonomy_days,
+        battery_count=data.battery_count,
+        inverter=data.inverter,
+        required_inverter_w=required_inverter_w,
         battery_budget_share=(
             float(budget["batteries"]) / float(budget["total"]) if budget["total"] else 0.0
         ),
@@ -1042,6 +1072,8 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
             "bank_nominal_kwh": bank_nominal_kwh,
         },
         "inverter": {
+            "name": data.inverter.name if data.inverter else None,
+            "required_power_kw": round(required_inverter_w / 1000.0, 2),
             "power_kw": inverter_power_kw,
             "peak_power_kw": inverter_peak_kw,
             "type": profile.inverter_type,
@@ -1064,6 +1096,10 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
     }
 
 
+def _kw(watts: float) -> str:
+    return f"{watts / 1000:.1f}".replace(".", ",")
+
+
 def _build_warnings(
     *,
     profile: SystemProfile,
@@ -1082,6 +1118,9 @@ def _build_warnings(
     backup_hours_actual: float | None = None,
     essential_load_w: float = DEFAULT_ESSENTIAL_LOAD_W,
     autonomy_days: float = 1.0,
+    battery_count: int | None = None,
+    inverter: InverterChoice | None = None,
+    required_inverter_w: float = 0.0,
     battery_budget_share: float = 0.0,
 ) -> list[dict[str, str]]:
     month_names = (
@@ -1115,9 +1154,13 @@ def _build_warnings(
                 "level": "warning",
                 "text": f"Блок из {bank.count} АКБ по {bank.module.capacity_ah} А·ч отдаёт "
                 f"{energy} кВт·ч — при нагрузке {essential_load_w:.0f} Вт этого хватит на "
-                f"{hours} ч вместо {backup_hours:.0f} ч. Больше четырёх аккумуляторов на резерв "
-                "обычно не ставят: оставьте при отключении только самое нужное или выберите "
-                "LiFePO4 — у него больше полезная ёмкость.",
+                f"{hours} ч вместо {backup_hours:.0f} ч. "
+                + (
+                    "Добавьте аккумуляторы или выберите более ёмкую модель."
+                    if battery_count is not None and bank.count < MAX_BACKUP_BATTERY_MODULES
+                    else "Больше четырёх аккумуляторов на резерв обычно не ставят: оставьте "
+                    "при отключении только самое нужное или выберите более ёмкую модель."
+                ),
             }
         )
 
@@ -1152,13 +1195,13 @@ def _build_warnings(
             }
         )
 
-    if battery.required and not module_available:
+    if inverter is not None and inverter.power_w < required_inverter_w * 0.95:
         warnings.append(
             {
                 "level": "warning",
-                "text": f"В справочнике магазина нет аккумуляторов типа {chemistry_key}. "
-                "На шаге подбора будет предложена доступная замена — у неё другая глубина "
-                "разряда, поэтому количество модулей и стоимость блока изменятся.",
+                "text": f"Инвертор {inverter.name} — {_kw(inverter.power_w)} кВт, а расчётная "
+                f"нагрузка — {_kw(required_inverter_w)} кВт. Все приборы сразу он не потянет: "
+                "выберите модель мощнее или оставьте автоматический подбор.",
             }
         )
 

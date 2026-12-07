@@ -62,7 +62,8 @@ def configurations(
         calculation_service.build_input(payload.calculation),
         roof_capacity_panels=payload.roof_capacity_panels,
         panel_id=payload.panel_id,
-        inverter_id=payload.inverter_id,
-        battery_id=payload.battery_id,
+        # Модели, выбранные в расчёте, действуют и на подбор комплекта.
+        inverter_id=payload.inverter_id or payload.calculation.inverter_id,
+        battery_id=payload.battery_id or payload.calculation.battery_id,
     )
     return [ConfigurationOut.model_validate(item) for item in result]

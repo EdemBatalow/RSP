@@ -208,6 +208,7 @@ class EquipmentSelectRequest(BaseModel):
     panel_id: int | None = None
     inverter_id: int | None = None
     battery_id: int | None = None
+    battery_count: int | None = Field(default=None, ge=1, le=4)
 
 
 class SelectedPanelOut(BaseModel):

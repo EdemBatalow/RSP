@@ -53,6 +53,17 @@ class CalculationRequest(BaseModel):
     roof: RoofIn = Field(default_factory=RoofIn)
 
     panel_id: int | None = Field(default=None, description="Модель панели из справочника")
+    inverter_id: int | None = Field(
+        default=None, description="Модель инвертора из справочника; null — подобрать автоматически"
+    )
+    battery_id: int | None = Field(
+        default=None, description="Модель аккумулятора из справочника; null — подобрать автоматически"
+    )
+    battery_count: int | None = Field(
+        default=None, ge=1, le=4,
+        description="Число аккумуляторов в блоке резерва; null — подобрать автоматически. "
+        "Округляется до целых цепочек под напряжение шины",
+    )
     panel_count_override: int | None = Field(
         default=None, ge=1, le=2000, description="Количество панелей из редактора крыши"
     )
@@ -183,6 +194,8 @@ class BatteryOut(BaseModel):
 
 
 class InverterOut(BaseModel):
+    name: str | None = None
+    required_power_kw: float | None = None
     power_kw: float
     peak_power_kw: float
     type: str

@@ -159,3 +159,70 @@ def test_unknown_calculation_resources_return_404(seeded_api, missing: dict) -> 
     response = client.post("/api/v1/calculate", json={**CALCULATION, **missing})
     assert response.status_code == 404
     assert isinstance(response.json()["detail"], str)
+
+
+def _battery_and_inverter_ids(factory, battery_ah: int, inverter_voltage: int) -> tuple[int, int]:
+    with factory() as session:
+        battery = session.scalars(
+            select(Battery).where(Battery.capacity_ah == battery_ah, Battery.type == "AGM")
+        ).first()
+        inverter = session.scalars(
+            select(Inverter).where(Inverter.battery_voltage == inverter_voltage)
+        ).first()
+        return battery.id, inverter.id
+
+
+def test_missing_chemistry_is_built_from_catalog_without_warning(seeded_api) -> None:
+    client, _ = seeded_api
+    response = client.post(
+        "/api/v1/calculate", json={**CALCULATION, "system_type": "backup", "battery_chemistry": "LiFePO4"}
+    )
+    assert response.status_code == 200, response.text
+    battery = response.json()["battery"]
+    assert battery["chemistry"] in {"AGM", "GEL"}
+    assert battery["module_count"] and battery["module_count"] >= 1
+    assert not any("нет аккумуляторов" in w["text"] for w in response.json()["warnings"])
+
+
+def test_chosen_inverter_and_battery_count_shape_the_bank(seeded_api) -> None:
+    client, factory = seeded_api
+    battery_id, inverter_id = _battery_and_inverter_ids(factory, 100, 12)
+    body = {
+        **CALCULATION, "system_type": "backup", "essential_load_w": 400, "backup_hours": 6,
+        "battery_id": battery_id, "inverter_id": inverter_id, "battery_count": 2,
+    }
+    result = client.post("/api/v1/calculate", json=body)
+    assert result.status_code == 200, result.text
+    data = result.json()
+    assert data["battery"]["system_voltage"] == 12
+    assert data["battery"]["module_count"] == 2
+    assert data["inverter"]["name"]
+    # Двух АКБ по 100 А·ч на 6 ч при 400 Вт не хватает — расчёт говорит, на сколько хватит.
+    assert data["battery"]["backup_hours_actual"] < 6
+    assert any("Добавьте аккумуляторы" in w["text"] for w in data["warnings"])
+
+    configs = client.post(
+        "/api/v1/equipment/configurations", json={"calculation": body}
+    )
+    assert configs.status_code == 200, configs.text
+    recommended = configs.json()[0]
+    assert recommended["selection"]["batteries"]["quantity"] == 2
+    assert recommended["selection"]["batteries"]["id"] == battery_id
+    assert recommended["selection"]["inverter"]["id"] == inverter_id
+
+
+def test_count_is_rounded_to_whole_strings_on_48_volt_bus(seeded_api) -> None:
+    client, factory = seeded_api
+    battery_id, inverter_id = _battery_and_inverter_ids(factory, 200, 48)
+    body = {
+        **CALCULATION, "battery_id": battery_id, "inverter_id": inverter_id, "battery_count": 2,
+    }
+    data = client.post("/api/v1/calculate", json=body).json()
+    assert data["battery"]["system_voltage"] == 48
+    assert data["battery"]["module_count"] == 4  # меньше одной цепочки на 48 В не собрать
+
+
+def test_unknown_models_are_reported(seeded_api) -> None:
+    client, _ = seeded_api
+    assert client.post("/api/v1/calculate", json={**CALCULATION, "inverter_id": 99999}).status_code == 404
+    assert client.post("/api/v1/calculate", json={**CALCULATION, "battery_id": 99999}).status_code == 404

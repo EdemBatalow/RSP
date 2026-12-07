@@ -20,6 +20,7 @@ from app.services.calculations import (
     BatteryModule,
     CalculationInput,
     Device,
+    InverterChoice,
     PriceHints,
     plan_battery_bank,
     build_consumption,
@@ -537,3 +538,21 @@ def test_off_grid_warns_when_batteries_dominate_the_budget() -> None:
     result = run_calculation(_input("off_grid", autonomy_days=2))
     assert result["battery"]["sizing"] == "days"
     assert any("стоимости станции" in warning["text"] for warning in result["warnings"])
+
+
+def test_chosen_inverter_sets_bus_voltage_and_warns_when_too_weak() -> None:
+    weak = InverterChoice("Инвертор 1 кВт", power_w=1000, peak_power_w=2000, battery_voltage=12)
+    result = run_calculation(_input("hybrid", inverter=weak, battery_modules=[AGM_100, AGM_200]))
+    assert result["inverter"]["power_kw"] == 1.0
+    assert result["inverter"]["name"] == "Инвертор 1 кВт"
+    assert result["inverter"]["required_power_kw"] > 1.0
+    assert result["battery"]["system_voltage"] == 12
+    assert any("не потянет" in warning["text"] for warning in result["warnings"])
+
+
+def test_bank_plan_respects_chosen_count() -> None:
+    plan = plan_battery_bank(3.0, 12, [AGM_100, AGM_200], max_modules=4, count=2)
+    assert plan is not None and plan.count == 2
+    # На шине 48 В две батареи по 12 В не соединить — минимум одна цепочка из четырёх.
+    plan48 = plan_battery_bank(1.0, 48, [AGM_100], max_modules=4, count=2)
+    assert plan48 is not None and plan48.count == 4

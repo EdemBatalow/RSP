@@ -118,6 +118,10 @@ def build_variants(
         Variant(key="recommended", title="Расчётная", summary=summary, calculation=base)
     ]
 
+    # Инвертор и число АКБ, выбранные вручную, относятся к расчётной системе.
+    # Альтернативы подбираются автоматически — иначе сравнивать было бы нечего.
+    auto_input = replace(base_input, inverter=None, battery_count=None)
+
     # Порядок — по ценности сравнения, а не по сложности вычисления. Первым идёт
     # отказ от накопителя: свинцовый блок стоит дороже всей остальной станции,
     # и это самая крупная развилка, которая вообще есть у владельца дома.
@@ -132,7 +136,7 @@ def build_variants(
                     "Сетевая схема: аккумуляторов нет, зато и цена другая. "
                     "Подходит там, где отключения редки."
                 ),
-                calculation=run_calculation(replace(base_input, system_type="on_grid")),
+                calculation=run_calculation(replace(auto_input, system_type="on_grid")),
             )
         )
 
@@ -146,7 +150,7 @@ def build_variants(
                     "максимум, который физически помещается."
                 ),
                 calculation=run_calculation(
-                    replace(base_input, panel_count_override=roof_capacity_panels)
+                    replace(auto_input, panel_count_override=roof_capacity_panels)
                 ),
             )
         )
@@ -165,7 +169,7 @@ def build_variants(
                         "за год: зимой станция тянет дом почти целиком."
                     ),
                     calculation=run_calculation(
-                        replace(base_input, panel_count_override=winter_count)
+                        replace(auto_input, panel_count_override=winter_count)
                     ),
                 )
             )
@@ -183,7 +187,7 @@ def build_variants(
                     f"{_hours(base_input.backup_hours)} ч — по-прежнему не больше четырёх штук. "
                     + ("Массив тот же, крупнее накопитель." if has_array else "Инвертор тот же.")
                 ),
-                calculation=run_calculation(replace(base_input, backup_hours=longer_hours)),
+                calculation=run_calculation(replace(auto_input, backup_hours=longer_hours)),
             )
         )
 
@@ -201,7 +205,7 @@ def build_variants(
                     "вместо расчётного. Массив тот же, крупнее накопитель."
                 ),
                 calculation=run_calculation(
-                    replace(base_input, autonomy_days=base_input.autonomy_days + 1)
+                    replace(auto_input, autonomy_days=base_input.autonomy_days + 1)
                 ),
             )
         )
@@ -544,7 +548,10 @@ def build_configurations(
             chemistry=base_input.battery_chemistry if battery["required"] else None,  # type: ignore[index]
             panel_id=panel_id,
             inverter_id=inverter_id if recommended else None,
-            battery_id=battery_id if recommended else None,
+            # Модель аккумулятора общая для всех вариантов: расчёт каждого варианта
+            # уже собран из неё, и подбор должен поставить тот же блок.
+            battery_id=battery_id,
+            battery_count=base_input.battery_count if recommended else None,
         )
 
         total = float(selection["totals"]["total"])  # type: ignore[index]

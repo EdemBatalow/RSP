@@ -1,19 +1,23 @@
 'use client';
 
+import { useEffect, useMemo } from 'react';
+
 import { Ask, Live, Row, ToolHead } from '@/components/calculator/parts';
-import { NumberInput } from '@/components/ui/Field';
-import { Note, OptionRows } from '@/components/ui/Primitives';
+import { NumberInput, SelectInput } from '@/components/ui/Field';
+import { Note, OptionRows, Segmented } from '@/components/ui/Primitives';
 import {
   BATTERY_SIZING,
   CHEMISTRY,
   MAX_BACKUP_BATTERY_MODULES,
+  INVERTER_EFFICIENCY,
   backupPreview,
   batteryPreview,
   systemVoltage,
 } from '@/lib/calculations';
 import { cn } from '@/lib/cn';
-import { MONTHS_FULL, daysWord, num, panelsWord } from '@/lib/format';
-import type { Chemistry, SystemType } from '@/lib/types';
+import { MONTHS_FULL, daysWord, money, num, panelsWord } from '@/lib/format';
+import type { Battery, Chemistry, Inverter, SystemType } from '@/lib/types';
+import { useCatalog } from '@/lib/useCatalog';
 import { useCalculator } from '@/store/calculator';
 
 /**
@@ -68,6 +72,23 @@ const ESSENTIAL_OPTIONS = [
   { value: 1500, label: '1,5 кВт', hint: 'Почти весь дом, кроме нагрева и кондиционеров' },
 ];
 
+/** Какие инверторы подходят к схеме — зеркало подбора на бэкенде. */
+const ACCEPTED_INVERTERS: Record<SystemType, string[]> = {
+  hybrid: ['hybrid'],
+  off_grid: ['off_grid', 'hybrid'],
+  on_grid: ['on_grid', 'hybrid'],
+  backup: ['off_grid', 'hybrid'],
+};
+
+function inverterLabel(item: Inverter): string {
+  const bus = item.battery_voltage ? `${item.battery_voltage} В` : 'без АКБ';
+  return `${item.name} · ${num(item.power_w / 1000, 1)} кВт · ${bus} · ${money(item.price)}`;
+}
+
+function batteryLabel(item: Battery): string {
+  return `${item.name} · ${item.capacity_ah} А·ч ${item.voltage} В · ${money(item.price)}`;
+}
+
 const CHEMISTRY_OPTIONS: Array<{ value: Chemistry; label: string; hint: string }> = [
   { value: 'AGM', label: 'AGM', hint: 'Глубина разряда 50 % — номинал вдвое больше полезной ёмкости' },
   { value: 'GEL', label: 'GEL', hint: 'Глубина разряда 55 %, дольше служит' },
@@ -89,9 +110,80 @@ export function StepSystem() {
       ? backupPreview(essentialW, state.backupHours, state.chemistry)
       : batteryPreview(profile.peakDailyKwh, state.autonomyDays, state.chemistry);
   const chemistry = CHEMISTRY[state.chemistry];
-  const voltage = hasArray
+  const estimatedVoltage = hasArray
     ? systemVoltage(Math.max(2000, (preview.requiredKw ?? 1) * 1000 * 0.9))
     : systemVoltage(Math.max(1000, essentialW * 1.25));
+
+  /* ---------------------------------------------- оборудование из каталога */
+  const catalog = useCatalog();
+  const {
+    batteryId, inverterId, batteryCount, setBatteryId, setInverterId, setBatteryCount, setChemistry,
+  } = state;
+
+  // Только те типы аккумуляторов, которые реально есть в каталоге магазина.
+  const chemistryOptions = useMemo(
+    () =>
+      catalog
+        ? CHEMISTRY_OPTIONS.filter((option) =>
+            catalog.batteries.some((item) => item.type === option.value),
+          )
+        : CHEMISTRY_OPTIONS,
+    [catalog],
+  );
+  const inverterOptions = useMemo(
+    () =>
+      (catalog?.inverters ?? [])
+        .filter((item) => ACCEPTED_INVERTERS[state.systemType].includes(item.type))
+        .sort((a, b) => a.power_w - b.power_w || a.price - b.price),
+    [catalog, state.systemType],
+  );
+  const batteryOptions = useMemo(
+    () =>
+      (catalog?.batteries ?? [])
+        .filter((item) => item.type === state.chemistry)
+        .sort((a, b) => a.capacity_ah - b.capacity_ah || a.price - b.price),
+    [catalog, state.chemistry],
+  );
+  const chosenInverter = inverterOptions.find((item) => item.id === inverterId) ?? null;
+  const chosenBattery = batteryOptions.find((item) => item.id === batteryId) ?? null;
+
+  // Напряжение шины задаёт инвертор; аккумуляторы по 12 В соединяются в цепочки
+  // до этого напряжения, поэтому допустимое количество кратно длине цепочки.
+  const voltage = chosenInverter?.battery_voltage ?? estimatedVoltage;
+  const moduleVoltage = chosenBattery?.voltage ?? 12;
+  const series = Math.max(1, Math.round(voltage / moduleVoltage));
+  const countOptions = useMemo(() => {
+    const counts: number[] = [];
+    for (let count = series; count <= MAX_BACKUP_BATTERY_MODULES; count += series) counts.push(count);
+    return counts.length ? counts : [series];
+  }, [series]);
+
+  // Выбор, который больше не подходит к схеме, сбрасывается на автоматический.
+  useEffect(() => {
+    if (!catalog) return;
+    if (chemistryOptions.length && !chemistryOptions.some((option) => option.value === state.chemistry)) {
+      setChemistry(chemistryOptions[0].value);
+    }
+    if (inverterId !== null && !chosenInverter) setInverterId(null);
+    if (batteryId !== null && !chosenBattery) setBatteryId(null);
+  }, [
+    catalog, chemistryOptions, state.chemistry, inverterId, chosenInverter, batteryId, chosenBattery,
+    setChemistry, setInverterId, setBatteryId,
+  ]);
+  useEffect(() => {
+    if (batteryCount !== null && !countOptions.includes(batteryCount)) setBatteryCount(null);
+  }, [batteryCount, countOptions, setBatteryCount]);
+
+  // Сколько продержится выбранный блок — оценка до расчёта.
+  const chosenBankHours =
+    chosenBattery && batteryCount && essentialW > 0
+      ? (batteryCount *
+          chosenBattery.nominal_kwh *
+          chosenBattery.dod *
+          (CHEMISTRY[chosenBattery.type as Chemistry]?.roundTrip ?? 0.85) *
+          INVERTER_EFFICIENCY) /
+        (essentialW / 1000)
+      : null;
 
   return (
     <div className="grid-12 gap-y-10">
@@ -173,9 +265,21 @@ export function StepSystem() {
                 />
                 <Row
                   term="Батарейный блок"
-                  value={`до ${MAX_BACKUP_BATTERY_MODULES} АКБ`}
-                  note={`шина ${voltage} В; модели подберутся из каталога`}
+                  value={
+                    batteryCount
+                      ? `${batteryCount} АКБ`
+                      : `до ${MAX_BACKUP_BATTERY_MODULES} АКБ`
+                  }
+                  note={`шина ${voltage} В; ${chosenBattery ? chosenBattery.name : 'модель подберётся из каталога'}`}
                 />
+                {chosenBankHours !== null && (
+                  <Row
+                    term="Хватит примерно на"
+                    value={`${num(chosenBankHours, 1)} ч`}
+                    note={`${batteryCount} × ${chosenBattery?.capacity_ah} А·ч при ${num(essentialW, 0)} Вт`}
+                    accent
+                  />
+                )}
               </>
             )}
             {sizing === 'days' && (
@@ -201,6 +305,11 @@ export function StepSystem() {
                 <Row term="Напряжение шины" value={`${voltage} В`} />
               </>
             )}
+            <Row
+              term="Инвертор"
+              value={chosenInverter ? `${num(chosenInverter.power_w / 1000, 1)} кВт` : 'авто'}
+              note={chosenInverter ? chosenInverter.name : 'подберётся из каталога по нагрузке'}
+            />
           </dl>
           <p className="type-small mt-4 text-graphite-500">
             Оценка по тем же формулам, что на сервере, — точные значения и состав блока вернёт
@@ -317,9 +426,9 @@ export function StepSystem() {
               <OptionRows
                 ariaLabel="Тип аккумуляторов"
                 className="mt-4"
-                options={CHEMISTRY_OPTIONS}
+                options={chemistryOptions}
                 value={state.chemistry}
-                onChange={state.setChemistry}
+                onChange={setChemistry}
               />
             </section>
           ) : (
@@ -328,6 +437,67 @@ export function StepSystem() {
               покрывает. Запас автономности и тип аккумуляторов на расчёт не влияют.
             </Note>
           )}
+
+          <section>
+            <h3 className="type-subtitle">Оборудование</h3>
+            <p className="type-small mt-2 text-graphite-600">
+              По умолчанию модели подбираются из каталога магазина автоматически. Можно выбрать
+              свои — расчёт и комплект соберутся из них.
+            </p>
+            <div className="mt-4 grid gap-5 sm:grid-cols-2">
+              <SelectInput
+                label="Инвертор"
+                value={inverterId ?? ''}
+                onChange={(event) =>
+                  setInverterId(event.target.value ? Number(event.target.value) : null)
+                }
+              >
+                <option value="">Подобрать автоматически</option>
+                {inverterOptions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {inverterLabel(item)}
+                  </option>
+                ))}
+              </SelectInput>
+              {sizing !== 'none' && (
+                <SelectInput
+                  label="Аккумулятор"
+                  value={batteryId ?? ''}
+                  onChange={(event) =>
+                    setBatteryId(event.target.value ? Number(event.target.value) : null)
+                  }
+                >
+                  <option value="">Подобрать автоматически</option>
+                  {batteryOptions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {batteryLabel(item)}
+                    </option>
+                  ))}
+                </SelectInput>
+              )}
+            </div>
+
+            {sizing === 'hours' && (
+              <div className="mt-7">
+                <div className="type-index text-graphite-500">Количество аккумуляторов</div>
+                <Segmented
+                  ariaLabel="Количество аккумуляторов"
+                  className="mt-3"
+                  options={[
+                    { value: 0, label: 'Авто' },
+                    ...countOptions.map((count) => ({ value: count, label: `${count} шт` })),
+                  ]}
+                  value={batteryCount ?? 0}
+                  onChange={(value) => setBatteryCount(value === 0 ? null : value)}
+                />
+                <p className="type-small mt-3 text-graphite-600">
+                  {countOptions.length === 1
+                    ? `На шине ${voltage} В аккумуляторы по ${moduleVoltage} В соединяются цепочкой по ${series} шт., поэтому их ровно ${series}. Чтобы поставить 1–2 аккумулятора, выберите инвертор на 12 или 24 В.`
+                    : `Шина ${voltage} В: можно поставить ${countOptions.join(', ')} шт. «Авто» подберёт самый дешёвый блок, которого хватит на ${num(state.backupHours, 0)} ч.`}
+                </p>
+              </div>
+            )}
+          </section>
 
           {hasArray && (
             <section className="border-t border-[var(--rule)] pt-7">
