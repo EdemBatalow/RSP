@@ -27,6 +27,7 @@ from dataclasses import dataclass, replace
 from app.services.equipment_ports import EquipmentRepository
 
 from app.services.calculations import (
+    SYSTEM_PROFILES,
     CalculationInput,
     calculate_pv_power,
     design_point,
@@ -39,6 +40,13 @@ MAX_CONFIGURATIONS = 4
 
 #: Максимальный запас автономности, который вообще имеет смысл предлагать.
 MAX_AUTONOMY_DAYS = 5.0
+
+#: Ступени резерва на время отключения сети, часы.
+BACKUP_HOUR_STEPS = (3.0, 6.0, 12.0, 24.0)
+
+
+def _hours(value: float) -> str:
+    return f"{value:.1f}".replace(".", ",").removesuffix(",0")
 
 
 @dataclass(frozen=True)
@@ -95,14 +103,19 @@ def build_variants(
     base_count = int(base["array"]["panel_count"])  # type: ignore[index]
     needs_battery = bool(base["battery"]["required"])  # type: ignore[index]
     strategy = str(base["system"]["sizing_strategy"])  # type: ignore[index]
+    profile = SYSTEM_PROFILES.get(base_input.system_type, SYSTEM_PROFILES["hybrid"])
+    has_array = profile.has_array
 
-    variants: list[Variant] = [
-        Variant(
-            key="recommended",
-            title="Расчётная",
-            summary="Система из расчёта: закрывает годовое потребление без запаса и без излишка.",
-            calculation=base,
+    summary = (
+        "Система из расчёта: закрывает годовое потребление без запаса и без излишка."
+        if has_array
+        else (
+            f"Инвертор и аккумуляторы держат важные приборы {_hours(base_input.backup_hours)} ч "
+            "при отключении сети. Панелей нет, заряд — от сети."
         )
+    )
+    variants: list[Variant] = [
+        Variant(key="recommended", title="Расчётная", summary=summary, calculation=base)
     ]
 
     # Порядок — по ценности сравнения, а не по сложности вычисления. Первым идёт
@@ -110,7 +123,7 @@ def build_variants(
     # и это самая крупная развилка, которая вообще есть у владельца дома.
     candidates: list[Variant] = []
 
-    if needs_battery:
+    if needs_battery and has_array:
         candidates.append(
             Variant(
                 key="no_battery",
@@ -123,7 +136,7 @@ def build_variants(
             )
         )
 
-    if roof_capacity_panels and roof_capacity_panels > base_count:
+    if has_array and roof_capacity_panels and roof_capacity_panels > base_count:
         candidates.append(
             Variant(
                 key="roof_max",
@@ -138,7 +151,7 @@ def build_variants(
             )
         )
 
-    if strategy != "worst_month":
+    if has_array and strategy != "worst_month":
         winter_count = _panel_count_for_worst_month(base, base_input.panel_power_w)
         if roof_capacity_panels:
             winter_count = min(winter_count, roof_capacity_panels)
@@ -157,7 +170,28 @@ def build_variants(
                 )
             )
 
-    if needs_battery and base_input.autonomy_days < MAX_AUTONOMY_DAYS:
+    longer_hours = next(
+        (step for step in BACKUP_HOUR_STEPS if step > base_input.backup_hours), None
+    )
+    if needs_battery and profile.battery_sizing == "hours" and longer_hours is not None:
+        candidates.append(
+            Variant(
+                key="autonomy",
+                title="Дольше резерв",
+                summary=(
+                    f"Аккумуляторы на {_hours(longer_hours)} ч отключения вместо "
+                    f"{_hours(base_input.backup_hours)} ч — по-прежнему не больше четырёх штук. "
+                    + ("Массив тот же, крупнее накопитель." if has_array else "Инвертор тот же.")
+                ),
+                calculation=run_calculation(replace(base_input, backup_hours=longer_hours)),
+            )
+        )
+
+    if (
+        needs_battery
+        and profile.battery_sizing == "days"
+        and base_input.autonomy_days < MAX_AUTONOMY_DAYS
+    ):
         candidates.append(
             Variant(
                 key="autonomy",
@@ -278,15 +312,38 @@ def compatibility_checks(
     if batteries:
         required = float(selection["battery_usable_required_kwh"])  # type: ignore[index]
         delivered = float(batteries["energy_to_load_kwh"])  # type: ignore[index]
-        checks.append(
-            _check(
-                "battery_energy",
-                "Накопитель отдаёт заявленный запас",
-                _pass(delivered >= required * 0.98),
-                f"{delivered:.1f} кВт·ч до нагрузки при потребности "
-                f"{required:.1f} кВт·ч".replace(".", ","),
+        if battery.get("sizing") != "hours":  # type: ignore[union-attr]
+            # Для резерва на часы ту же мысль точнее выражает проверка часов ниже:
+            # блок ограничен четырьмя АКБ, и недобор — не ошибка сборки.
+            checks.append(
+                _check(
+                    "battery_energy",
+                    "Накопитель отдаёт заявленный запас",
+                    _pass(delivered >= required * 0.98),
+                    f"{delivered:.1f} кВт·ч до нагрузки при потребности "
+                    f"{required:.1f} кВт·ч".replace(".", ","),
+                )
             )
-        )
+
+        essential_w = float(battery.get("essential_load_w") or 0)  # type: ignore[union-attr]
+        if battery.get("sizing") == "hours" and essential_w > 0:  # type: ignore[union-attr]
+            hours = delivered / (essential_w / 1000.0)
+            wanted = float(battery["backup_hours"])  # type: ignore[index]
+            enough = hours >= wanted * 0.98
+            checks.append(
+                _check(
+                    "backup_hours",
+                    "Резерв на время отключения",
+                    "ok" if enough else "warn",
+                    f"{_hours(round(hours, 1))} ч при нагрузке {essential_w:.0f} Вт"
+                    + (
+                        ""
+                        if enough
+                        else f" вместо {_hours(wanted)} ч: блок ограничен "
+                        f"{batteries['quantity']} АКБ"  # type: ignore[index]
+                    ),
+                )
+            )
 
         voltage_ok = (
             inverter is None
@@ -375,26 +432,39 @@ def configuration_reasons(
         else 0.0
     )
 
-    reasons: list[str] = [
-        f"Закрывает {covered_percent:.0f} % годового расхода".replace(".", ","),
-        f"{array['panel_count']} модулей на {array['area_m2']:.1f} м² кровли".replace(  # type: ignore[index]
-            ".", ","
-        ),
-    ]
-
-    worst = float(generation["worst_month_coverage_percent"])  # type: ignore[index]
-    reasons.append(
-        f"В худший месяц закрывает {worst:.0f} % расхода".replace(".", ",")
-    )
+    has_array = int(array["panel_count"]) > 0  # type: ignore[index]
+    reasons: list[str] = []
+    if has_array:
+        reasons.append(f"Закрывает {covered_percent:.0f} % годового расхода".replace(".", ","))
+        reasons.append(
+            f"{array['panel_count']} модулей на {array['area_m2']:.1f} м² кровли".replace(  # type: ignore[index]
+                ".", ","
+            )
+        )
+        worst = float(generation["worst_month_coverage_percent"])  # type: ignore[index]
+        reasons.append(f"В худший месяц закрывает {worst:.0f} % расхода".replace(".", ","))
 
     if bool(battery["required"]) and selection.get("batteries"):
-        energy = float(selection["batteries"]["energy_to_load_kwh"])  # type: ignore[index]
-        days = float(battery["autonomy_days"])  # type: ignore[index]
-        reasons.append(
-            f"{energy:.1f} кВт·ч до нагрузки — {days:.0f} суток без солнца".replace(".", ",")
-        )
+        bank = selection["batteries"]
+        energy = float(bank["energy_to_load_kwh"])  # type: ignore[index]
+        essential_kw = float(battery.get("essential_load_w") or 0) / 1000.0  # type: ignore[union-attr]
+        if battery.get("sizing") == "hours" and essential_kw > 0:  # type: ignore[union-attr]
+            energy_text = f"{energy:.1f}".replace(".", ",")
+            reasons.append(
+                f"{bank['quantity']} АКБ, {energy_text} кВт·ч до нагрузки — "  # type: ignore[index]
+                f"{_hours(round(energy / essential_kw, 1))} ч для приборов на "
+                f"{essential_kw * 1000:.0f} Вт"
+            )
+        else:
+            days = float(battery["autonomy_days"])  # type: ignore[index]
+            reasons.append(
+                f"{energy:.1f} кВт·ч до нагрузки — {days:.0f} суток без солнца".replace(".", ",")
+            )
     elif not bool(battery["required"]):
         reasons.append("Без аккумуляторов: нечему изнашиваться и нечего менять через пять лет")
+
+    if not has_array:
+        reasons.append("Без панелей: аккумуляторы заряжаются от сети, крыша не нужна")
 
     payback = economics["payback_years"]  # type: ignore[index]
     if payback is not None:
@@ -413,6 +483,18 @@ def configuration_reasons(
 # --------------------------------------------------------------------------------------
 # Сборка ответа
 # --------------------------------------------------------------------------------------
+
+
+def _backup_hours(battery: dict[str, object], selection: dict[str, object]) -> float | None:
+    """Сколько часов подобранный блок держит важные приборы при отключении сети."""
+    essential_w = float(battery.get("essential_load_w") or 0)
+    if battery.get("sizing") != "hours" or essential_w <= 0:
+        return None
+    bank = selection.get("batteries")
+    if bank:
+        return round(float(bank["energy_to_load_kwh"]) / (essential_w / 1000.0), 1)  # type: ignore[index]
+    actual = battery.get("backup_hours_actual")
+    return float(actual) if actual is not None else None  # type: ignore[arg-type]
 
 
 def build_configurations(
@@ -448,7 +530,13 @@ def build_configurations(
         selection = select_equipment(
             repository,
             pv_power_w=float(array["power_kw"]) * 1000.0,  # type: ignore[index]
-            battery_usable_kwh=float(battery["usable_kwh"]),  # type: ignore[index]
+            # Потребность, а не энергия уже собранного блока: она округлена вверх, и
+            # подбор по ней решил бы, что того же блока не хватает, и взял другой.
+            battery_usable_kwh=float(
+                battery["required_usable_kwh"]  # type: ignore[index]
+                if battery["sizing"] == "hours"  # type: ignore[index]
+                else battery["usable_kwh"]  # type: ignore[index]
+            ),
             inverter_power_w=float(inverter["power_kw"]) * 1000.0,  # type: ignore[index]
             surge_power_w=float(consumption["surge_load_w"]),  # type: ignore[index]
             system_type=str(calculation["system"]["type"]),  # type: ignore[index]
@@ -480,6 +568,13 @@ def build_configurations(
                     "worst_month_coverage_percent": generation["worst_month_coverage_percent"],
                     "battery_nominal_kwh": battery["nominal_kwh"],
                     "autonomy_days": battery["autonomy_days"] if battery["required"] else 0.0,
+                    "battery_sizing": battery["sizing"],
+                    "backup_hours": _backup_hours(battery, selection),
+                    "module_count": (
+                        selection["batteries"]["quantity"]  # type: ignore[index]
+                        if selection.get("batteries")
+                        else battery["module_count"]
+                    ),
                     "inverter_power_kw": inverter["power_kw"],
                     "system_type": calculation["system"]["type"],  # type: ignore[index]
                     "system_label": calculation["system"]["label"],  # type: ignore[index]

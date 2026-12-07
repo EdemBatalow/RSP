@@ -26,6 +26,7 @@ from app.services.calculations import (
 )
 from app.services.equipment_ports import EquipmentRepository, PanelRecord
 from app.services.equipment_selector import (
+    get_battery_modules,
     get_price_hints,
     get_reference_battery,
     get_reference_panel,
@@ -62,6 +63,8 @@ class CalculationParameters(Protocol):
     panel_count_override: int | None
     tariff_rub_kwh: float
     monthly_consumption_kwh: list[float] | None
+    backup_hours: float
+    essential_load_w: float
 
 
 class TiltParameters(Protocol):
@@ -157,6 +160,10 @@ def build_calculation_input(
         battery_module=battery_module,
         tariff_rub_kwh=payload.tariff_rub_kwh,
         monthly_consumption_kwh=payload.monthly_consumption_kwh,
+        backup_hours=payload.backup_hours,
+        essential_load_w=payload.essential_load_w,
+        # Из этих модулей собирается блок резерва на часы отключения.
+        battery_modules=get_battery_modules(equipment, payload.battery_chemistry),
     )
 
 

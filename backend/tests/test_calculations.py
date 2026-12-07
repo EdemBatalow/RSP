@@ -16,9 +16,12 @@ import pytest
 from app.data.regions import REGIONS_BY_SLUG, clearness_profile
 from app.services.calculations import (
     BATTERY_CHEMISTRY,
+    MAX_BACKUP_BATTERY_MODULES,
+    BatteryModule,
     CalculationInput,
     Device,
     PriceHints,
+    plan_battery_bank,
     build_consumption,
     calculate_battery_capacity,
     calculate_daily_consumption,
@@ -446,3 +449,91 @@ def test_clearness_profiles_are_physical() -> None:
         assert len(profile) == 12, key
         assert all(0.1 < value < 0.8 for value in profile), key
         assert clearness_profile(key) == profile
+
+
+# --------------------------------------------------------------------------------------
+# Резерв на время отключения сети и система без панелей
+# --------------------------------------------------------------------------------------
+
+AGM_100 = BatteryModule("AGM 100", "AGM", 100, 12, 0.5, price=17_000, id=1)
+AGM_200 = BatteryModule("AGM 200", "AGM", 200, 12, 0.5, price=43_000, id=2)
+
+
+def test_bank_plan_takes_cheapest_sufficient_bank_within_limit() -> None:
+    # 48 В: четыре АКБ по 100 А·ч отдают ~1,9 кВт·ч — для 3 кВт·ч нужны 200 А·ч.
+    plan = plan_battery_bank(3.0, 48, [AGM_100, AGM_200], max_modules=4)
+    assert plan is not None
+    assert plan.module is AGM_200
+    assert (plan.series, plan.strings, plan.count) == (4, 1, 4)
+    assert plan.capped is False
+    assert plan.usable_kwh >= 3.0
+
+    # Малую потребность закрывают дешёвые модули.
+    small = plan_battery_bank(1.5, 48, [AGM_100, AGM_200], max_modules=4)
+    assert small is not None and small.module is AGM_100 and small.count == 4
+
+
+def test_bank_plan_is_capped_and_says_so() -> None:
+    plan = plan_battery_bank(20.0, 24, [AGM_100, AGM_200], max_modules=4)
+    assert plan is not None
+    assert plan.count == 4  # 2 последовательно × 2 параллельно
+    assert plan.capped is True
+    assert plan.module is AGM_200  # самый ёмкий из допустимых
+    assert plan.usable_kwh < 20.0
+
+    unlimited = plan_battery_bank(20.0, 24, [AGM_100, AGM_200])
+    assert unlimited is not None and unlimited.capped is False and unlimited.usable_kwh >= 20.0
+
+
+def test_hybrid_battery_covers_essential_load_for_backup_hours() -> None:
+    """Гибридная система держит важные приборы часы, а не весь дом сутками."""
+    result = run_calculation(
+        _input("hybrid", backup_hours=6, essential_load_w=500, battery_modules=[AGM_100, AGM_200])
+    )
+    battery = result["battery"]
+    assert battery["sizing"] == "hours"
+    assert battery["required_usable_kwh"] == pytest.approx(3.0)
+    assert 1 <= battery["module_count"] <= MAX_BACKUP_BATTERY_MODULES
+    assert battery["usable_kwh"] >= 3.0
+    assert battery["backup_hours_actual"] >= 6
+
+    # По суткам расхода блок был бы в разы больше.
+    off_grid = run_calculation(_input("off_grid", battery_modules=[AGM_100, AGM_200]))
+    assert off_grid["battery"]["sizing"] == "days"
+    assert off_grid["battery"]["nominal_kwh"] > battery["nominal_kwh"] * 2
+
+
+def test_hybrid_bank_never_exceeds_four_batteries_and_reports_hours() -> None:
+    result = run_calculation(
+        _input("hybrid", backup_hours=24, essential_load_w=2000, battery_modules=[AGM_100, AGM_200])
+    )
+    battery = result["battery"]
+    assert battery["module_count"] == MAX_BACKUP_BATTERY_MODULES
+    assert battery["capped"] is True
+    assert battery["backup_hours_actual"] < 24
+    assert any("хватит на" in warning["text"] for warning in result["warnings"])
+
+
+def test_backup_power_has_no_panels_and_no_savings() -> None:
+    result = run_calculation(
+        _input("backup", backup_hours=6, essential_load_w=400, battery_modules=[AGM_100, AGM_200])
+    )
+    assert result["array"]["panel_count"] == 0
+    assert result["array"]["power_kw"] == 0
+    assert result["generation"]["annual_kwh"] == 0
+    assert result["economics"]["annual_savings_rub"] == 0
+    assert result["economics"]["payback_years"] is None
+    assert result["budget"]["panels"] == 0
+    assert result["battery"]["required"] is True
+    assert result["battery"]["module_count"] <= MAX_BACKUP_BATTERY_MODULES
+    # Инвертор-ИБП по важным приборам, а не по пиковой нагрузке всего дома.
+    assert 1.0 <= result["inverter"]["power_kw"] < 2.0
+    texts = " ".join(warning["text"] for warning in result["warnings"])
+    assert "Резервное питание" in texts
+    assert "выработка покрывает" not in texts
+
+
+def test_off_grid_warns_when_batteries_dominate_the_budget() -> None:
+    result = run_calculation(_input("off_grid", autonomy_days=2))
+    assert result["battery"]["sizing"] == "days"
+    assert any("стоимости станции" in warning["text"] for warning in result["warnings"])

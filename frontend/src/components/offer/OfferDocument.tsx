@@ -6,6 +6,7 @@ import { SystemDiagram } from '@/components/equipment/SystemDiagram';
 import { RoofShowcase } from '@/components/roof/RoofShowcase';
 import { energyBalance } from '@/lib/balance';
 import { MONTHS_FULL, money, num, panelsWord, percent, piecesWord } from '@/lib/format';
+import { reserveLabel } from '@/lib/reserve';
 import { SHOP_NAME, SHOP_URL } from '@/lib/shop';
 import type { CalculationResult, Configuration, RoofLayout } from '@/lib/types';
 
@@ -35,6 +36,8 @@ export function OfferDocument({
   date: string;
 }) {
   const { selection, metrics } = configuration;
+  // Резервное питание: панелей нет, вместо выработки — часы резерва.
+  const hasArray = metrics.panel_count > 0;
   const balance = energyBalance(
     metrics.monthly_generation_kwh,
     metrics.monthly_consumption_kwh,
@@ -92,10 +95,12 @@ export function OfferDocument({
           <div>
             <div className="type-index text-green-700">SolarCalc Pro</div>
             <h1 className="type-chapter mt-2 text-graphite-900">
-              Проект солнечной электростанции
+              {hasArray ? 'Проект солнечной электростанции' : 'Проект резервного питания'}
             </h1>
             <p className="type-body mt-2 text-graphite-600">
-              {metrics.system_label} система {num(metrics.array_power_kw, 2)} кВт
+              {hasArray
+                ? `${metrics.system_label} система ${num(metrics.array_power_kw, 2)} кВт`
+                : `${metrics.system_label}: резерв ${num(metrics.backup_hours ?? 0, 1)} ч`}
             </p>
           </div>
           <dl className="type-small min-w-[10rem] text-right">
@@ -121,6 +126,7 @@ export function OfferDocument({
         </header>
 
         {/* ---------------------------------------------------- визуализация */}
+        {hasArray && (
         <section>
           <h2 className="type-index text-graphite-500">Объект</h2>
           <RoofShowcase
@@ -136,23 +142,38 @@ export function OfferDocument({
               : `Демонстрационный скат: ${metrics.panel_count} ${panelsWord(metrics.panel_count)} на ${num(metrics.area_m2, 1)} м²`}
           </p>
         </section>
+        )}
 
         {/* ------------------------------------------------------- параметры */}
         <section>
           <h2 className="type-index text-graphite-500">Параметры системы</h2>
           <div className="mt-3 grid gap-x-10 gap-y-0 sm:grid-cols-2">
             <dl>
-              <Row term="Мощность массива" value={`${num(metrics.array_power_kw, 2)} кВт`} accent />
-              <Row
-                term="Солнечных модулей"
-                value={`${metrics.panel_count} × ${metrics.panel_power_w} Вт`}
-                note={`${num(metrics.area_m2, 1)} м² кровли`}
-              />
-              <Row
-                term="Уклон и ориентация"
-                value={`${num(result.tilt.used_tilt, 0)}° · ${num(result.tilt.azimuth, 0)}°`}
-                note={`потери ориентации ${percent(result.tilt.loss_percent, 1)}`}
-              />
+              {hasArray ? (
+                <>
+                  <Row term="Мощность массива" value={`${num(metrics.array_power_kw, 2)} кВт`} accent />
+                  <Row
+                    term="Солнечных модулей"
+                    value={`${metrics.panel_count} × ${metrics.panel_power_w} Вт`}
+                    note={`${num(metrics.area_m2, 1)} м² кровли`}
+                  />
+                  <Row
+                    term="Уклон и ориентация"
+                    value={`${num(result.tilt.used_tilt, 0)}° · ${num(result.tilt.azimuth, 0)}°`}
+                    note={`потери ориентации ${percent(result.tilt.loss_percent, 1)}`}
+                  />
+                </>
+              ) : (
+                <>
+                  <Row
+                    term="Резерв при отключении"
+                    value={`${num(metrics.backup_hours ?? 0, 1)} ч`}
+                    note={`важные приборы ${num(result.battery.essential_load_w ?? 0, 0)} Вт`}
+                    accent
+                  />
+                  <Row term="Заряд аккумуляторов" value="от сети" note="солнечных панелей нет" />
+                </>
+              )}
               {selection.inverter && (
                 <Row
                   term="Инвертор"
@@ -162,21 +183,25 @@ export function OfferDocument({
               )}
             </dl>
             <dl>
-              <Row
-                term="Выработка за год"
-                value={`${num(metrics.annual_generation_kwh)} кВт·ч`}
-                note={`${num(metrics.annual_generation_kwh / Math.max(metrics.array_power_kw, 0.01))} кВт·ч с кВт`}
-              />
-              <Row
-                term="Покрытие расхода"
-                value={percent(balance.coveredPercent)}
-                note={`в ${MONTHS_FULL[metrics.worst_month - 1]}е — ${percent(metrics.worst_month_coverage_percent)}`}
-              />
+              {hasArray && (
+                <>
+                  <Row
+                    term="Выработка за год"
+                    value={`${num(metrics.annual_generation_kwh)} кВт·ч`}
+                    note={`${num(metrics.annual_generation_kwh / Math.max(metrics.array_power_kw, 0.01))} кВт·ч с кВт`}
+                  />
+                  <Row
+                    term="Покрытие расхода"
+                    value={percent(balance.coveredPercent)}
+                    note={`в ${MONTHS_FULL[metrics.worst_month - 1]}е — ${percent(metrics.worst_month_coverage_percent)}`}
+                  />
+                </>
+              )}
               {selection.batteries ? (
                 <Row
                   term="Накопитель"
                   value={`${num(selection.batteries.total_nominal_kwh, 1)} кВт·ч`}
-                  note={`${num(metrics.autonomy_days, 0)} сут автономии`}
+                  note={`${selection.batteries.quantity} АКБ · ${reserveLabel(metrics)}`}
                 />
               ) : (
                 <Row term="Накопитель" value="не требуется" note="сетевая схема" />
@@ -245,12 +270,19 @@ export function OfferDocument({
           <div className="mt-5 grid gap-x-10 sm:grid-cols-2">
             <dl>
               <Row term="Оборудование" value={money(selection.totals.equipment)} />
-              <Row term="Крепления" value={money(selection.totals.mounting)} />
+              {selection.totals.mounting > 0 && (
+                <Row term="Крепления" value={money(selection.totals.mounting)} />
+              )}
               <Row term="Кабель и защита" value={money(selection.totals.wiring)} />
               <Row term="Монтаж" value={money(selection.totals.installation)} />
             </dl>
             <dl>
               <Row term="Итого под ключ" value={money(selection.totals.total)} accent />
+              {!hasArray && (
+                <Row term="Экономия" value="—" note="резервное питание заряжается от сети" />
+              )}
+              {hasArray && (
+              <>
               <Row
                 term="Экономия за год"
                 value={money(metrics.annual_savings_rub)}
@@ -272,6 +304,8 @@ export function OfferDocument({
                     : '—'
                 }
               />
+              </>
+              )}
             </dl>
           </div>
         </section>

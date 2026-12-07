@@ -46,6 +46,13 @@ class SystemProfile:
     needs_battery: bool
     sizing_strategy: str  # worst_month | annual_average
     inverter_type: str
+    #: Есть ли в системе солнечные панели. Резервное питание — только инвертор и АКБ.
+    has_array: bool = True
+    #: Как считается накопитель:
+    #:   days  — сутки расхода дома: автономный дом без сети живёт только на АКБ;
+    #:   hours — часы работы важных приборов при отключении сети, блок до 4 АКБ;
+    #:   none  — накопителя нет.
+    battery_sizing: str = "none"
 
 
 SYSTEM_PROFILES: dict[str, SystemProfile] = {
@@ -56,6 +63,7 @@ SYSTEM_PROFILES: dict[str, SystemProfile] = {
         needs_battery=True,
         sizing_strategy="worst_month",
         inverter_type="off_grid",
+        battery_sizing="days",
     ),
     "hybrid": SystemProfile(
         key="hybrid",
@@ -64,6 +72,7 @@ SYSTEM_PROFILES: dict[str, SystemProfile] = {
         needs_battery=True,
         sizing_strategy="annual_average",
         inverter_type="hybrid",
+        battery_sizing="hours",
     ),
     "on_grid": SystemProfile(
         key="on_grid",
@@ -72,6 +81,19 @@ SYSTEM_PROFILES: dict[str, SystemProfile] = {
         needs_battery=False,
         sizing_strategy="annual_average",
         inverter_type="on_grid",
+        battery_sizing="none",
+    ),
+    "backup": SystemProfile(
+        key="backup",
+        label="Резервное питание",
+        performance_ratio=0.0,
+        needs_battery=True,
+        sizing_strategy="annual_average",
+        # Инвертор-ИБП: заряжает аккумуляторы от сети и переключает дом на них
+        # при отключении. Гибридный аппарат тоже подходит, но дороже.
+        inverter_type="off_grid",
+        has_array=False,
+        battery_sizing="hours",
     ),
 }
 
@@ -84,6 +106,17 @@ BATTERY_CHEMISTRY: dict[str, dict[str, float | str]] = {
 INVERTER_EFFICIENCY = 0.93
 INVERTER_POWER_RESERVE = 1.25  # запас по длительной мощности
 MIN_PANEL_COUNT = 1
+
+# --- резерв на время отключения сети ---
+#: В дом ставят 1 большой аккумулятор на 12 В, 2 на 24 В или 4 на 48 В. Больше
+#: четырёх штук в блок на резерв почти не берут: это уже цена всей станции.
+MAX_BACKUP_BATTERY_MODULES = 4
+#: Сколько часов важные приборы работают от аккумуляторов, если не задано.
+DEFAULT_BACKUP_HOURS = 6.0
+#: Средняя мощность важных приборов: холодильник, свет, роутер, насос отопления.
+DEFAULT_ESSENTIAL_LOAD_W = 500.0
+#: Самый маленький инвертор-ИБП в каталоге — 1 кВт.
+MIN_BACKUP_INVERTER_W = 1000.0
 
 # Ориентация ската: 0° — юг, отрицательные — восток, положительные — запад.
 AZIMUTH_PRESETS: dict[str, float] = {
@@ -144,10 +177,87 @@ class BatteryModule:
     capacity_ah: int
     voltage: int
     dod: float
+    price: float = 0.0
+    #: Позиция справочника, из которой взят модуль.
+    id: int | None = None
 
     @property
     def nominal_kwh(self) -> float:
         return self.capacity_ah * self.voltage / 1000.0
+
+    @property
+    def efficiency(self) -> float:
+        """Доля номинала, которая доходит до нагрузки: глубина разряда и КПД цепи."""
+        round_trip = float(BATTERY_CHEMISTRY.get(self.chemistry, {"round_trip": 0.85})["round_trip"])
+        return max(0.05, self.dod * round_trip * INVERTER_EFFICIENCY)
+
+
+@dataclass(frozen=True)
+class BankPlan:
+    """Батарейный блок из одинаковых модулей: цепочки до напряжения шины, параллельно."""
+
+    module: BatteryModule
+    series: int
+    strings: int
+    #: Блок меньше нужного: упёрлись в предельное число модулей.
+    capped: bool
+
+    @property
+    def count(self) -> int:
+        return self.series * self.strings
+
+    @property
+    def nominal_kwh(self) -> float:
+        return round(self.count * self.module.nominal_kwh, 2)
+
+    @property
+    def usable_kwh(self) -> float:
+        return round(self.count * self.module.nominal_kwh * self.module.efficiency, 2)
+
+    @property
+    def price(self) -> float:
+        return self.count * self.module.price
+
+
+def plan_battery_bank(
+    required_usable_kwh: float,
+    system_voltage: int,
+    modules: list[BatteryModule],
+    max_modules: int | None = None,
+) -> BankPlan | None:
+    """Самый дешёвый блок, который отдаёт нагрузке нужную энергию.
+
+    max_modules ограничивает число аккумуляторов. Если ни один модуль не набирает
+    нужную энергию в этих пределах, берётся самый ёмкий блок из допустимых, и план
+    помечается как урезанный: человек должен увидеть, на сколько часов его хватит.
+    """
+    plans: list[BankPlan] = []
+    for module in modules:
+        if module.voltage <= 0 or module.nominal_kwh <= 0 or system_voltage % module.voltage:
+            continue
+        series = max(1, system_voltage // module.voltage)
+        if max_modules is not None and series > max_modules:
+            continue
+        string_usable = series * module.nominal_kwh * module.efficiency
+        needed = max(1, math.ceil(required_usable_kwh / string_usable - 1e-9))
+        strings = needed if max_modules is None else min(needed, max(1, max_modules // series))
+        plans.append(BankPlan(module, series, strings, capped=strings < needed))
+
+    if not plans:
+        return None
+    sufficient = [plan for plan in plans if not plan.capped]
+    if sufficient:
+        # При равной цене меньше аккумуляторов: блок проще собрать и обслуживать.
+        return min(sufficient, key=lambda plan: (plan.price, plan.count, -plan.usable_kwh))
+    return max(plans, key=lambda plan: (plan.usable_kwh, -plan.price))
+
+
+def battery_module_limit(system_type: str) -> int | None:
+    """Предельное число аккумуляторов в блоке для типа системы."""
+    profile = SYSTEM_PROFILES.get(system_type)
+    if profile is not None and profile.battery_sizing == "hours":
+        return MAX_BACKUP_BATTERY_MODULES
+    return None
 
 
 @dataclass
@@ -663,6 +773,12 @@ class CalculationInput:
     tariff_rub_kwh: float = DEFAULT_TARIFF_RUB_KWH
     #: Расход по месяцам из квитанций, кВт·ч. Задан — считается по нему.
     monthly_consumption_kwh: list[float] | None = None
+    #: Сколько часов важные приборы работают от аккумуляторов при отключении сети.
+    backup_hours: float = DEFAULT_BACKUP_HOURS
+    #: Средняя мощность важных приборов на время отключения, Вт.
+    essential_load_w: float = DEFAULT_ESSENTIAL_LOAD_W
+    #: Аккумуляторы выбранного типа из справочника: из них собирается блок резерва.
+    battery_modules: list[BatteryModule] = field(default_factory=list)
 
 
 def run_calculation(data: CalculationInput) -> dict[str, object]:
@@ -692,34 +808,60 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
     )
 
     # --- массив ---
-    pv_power_kw = calculate_pv_power(
-        design_daily_kwh, design_poa, profile.performance_ratio
-    )
-    panel_count = max(
-        MIN_PANEL_COUNT, math.ceil(pv_power_kw * 1000.0 / max(1, data.panel_power_w))
-    )
-    if data.panel_count_override:
-        panel_count = max(MIN_PANEL_COUNT, int(data.panel_count_override))
+    if profile.has_array:
+        pv_power_kw = calculate_pv_power(
+            design_daily_kwh, design_poa, profile.performance_ratio
+        )
+        panel_count = max(
+            MIN_PANEL_COUNT, math.ceil(pv_power_kw * 1000.0 / max(1, data.panel_power_w))
+        )
+        if data.panel_count_override:
+            panel_count = max(MIN_PANEL_COUNT, int(data.panel_count_override))
+    else:
+        # Резервное питание: панелей нет, аккумуляторы заряжаются от сети.
+        pv_power_kw = 0.0
+        panel_count = 0
     array_power_kw = round(panel_count * data.panel_power_w / 1000.0, 3)
     array_area_m2 = round(panel_count * data.panel_area_m2, 1)
 
     # --- инвертор ---
-    inverter_power_w = consumption.peak_load_w * INVERTER_POWER_RESERVE
-    if profile.key == "on_grid":
-        inverter_power_w = max(inverter_power_w, array_power_kw * 1000.0 * 0.9)
+    essential_kw = max(0.0, data.essential_load_w) / 1000.0
+    if not profile.has_array:
+        # Инвертор-ИБП питает только важные приборы, а не весь дом.
+        inverter_power_w = max(MIN_BACKUP_INVERTER_W, data.essential_load_w * INVERTER_POWER_RESERVE)
+        surge_w = inverter_power_w * 2
     else:
-        inverter_power_w = max(inverter_power_w, array_power_kw * 1000.0 * 0.6)
+        inverter_power_w = consumption.peak_load_w * INVERTER_POWER_RESERVE
+        if profile.key == "on_grid":
+            inverter_power_w = max(inverter_power_w, array_power_kw * 1000.0 * 0.9)
+        else:
+            inverter_power_w = max(inverter_power_w, array_power_kw * 1000.0 * 0.6)
+        surge_w = max(consumption.surge_load_w, inverter_power_w * 2)
     inverter_power_kw = round(inverter_power_w / 1000.0, 2)
-    inverter_peak_kw = round(max(consumption.surge_load_w, inverter_power_w * 2) / 1000.0, 2)
+    inverter_peak_kw = round(surge_w / 1000.0, 2)
 
     # --- аккумуляторы ---
     system_voltage = choose_system_voltage(inverter_power_w, array_power_kw * 1000.0)
-    if profile.needs_battery:
+    required_usable_kwh = 0.0
+    if profile.battery_sizing == "days":
         battery = calculate_battery_capacity(
             # Резерв считается по самому тяжёлому месяцу: блок, рассчитанный на
             # средний день, в январе не вытянет заявленных суток автономии.
             daily_kwh=consumption.peak_daily_kwh,
             autonomy_days=data.autonomy_days,
+            dod=float(chemistry["dod"]),
+            round_trip_efficiency=float(chemistry["round_trip"]),
+            system_voltage=system_voltage,
+        )
+        battery.chemistry = chemistry_key
+        required_usable_kwh = battery.usable_kwh
+    elif profile.battery_sizing == "hours":
+        # Сеть в доме есть, аккумуляторы нужны на время отключений: держат важные
+        # приборы заданное число часов, а не весь расход дома за сутки.
+        required_usable_kwh = essential_kw * max(0.0, data.backup_hours)
+        battery = calculate_battery_capacity(
+            daily_kwh=required_usable_kwh,
+            autonomy_days=1.0,
             dod=float(chemistry["dod"]),
             round_trip_efficiency=float(chemistry["round_trip"]),
             system_voltage=system_voltage,
@@ -743,12 +885,36 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
     module = data.battery_module
     module_count: int | None = None
     bank_nominal_kwh: float | None = None
-    if battery.required and module is not None and module.nominal_kwh > 0:
+    bank_capped = False
+    bank_plan = (
+        plan_battery_bank(
+            required_usable_kwh, battery.system_voltage, data.battery_modules,
+            MAX_BACKUP_BATTERY_MODULES,
+        )
+        if battery.required and profile.battery_sizing == "hours" and required_usable_kwh > 0
+        else None
+    )
+    if bank_plan is not None:
+        # Блок резерва собирается из реальных модулей: показываем то, что поставят,
+        # а не голую потребность. Если в 4 АКБ не уложились — честно меньше часов.
+        module = bank_plan.module
+        module_count = bank_plan.count
+        bank_nominal_kwh = bank_plan.nominal_kwh
+        bank_capped = bank_plan.capped
+        battery.nominal_kwh = bank_plan.nominal_kwh
+        battery.usable_kwh = bank_plan.usable_kwh
+        battery.capacity_ah = round(bank_plan.nominal_kwh * 1000.0 / battery.system_voltage, 1)
+        battery.dod = module.dod
+    elif battery.required and module is not None and module.nominal_kwh > 0:
         series = max(1, battery.system_voltage // module.voltage)
         string_kwh = series * module.nominal_kwh
         strings = max(1, math.ceil(battery.nominal_kwh / string_kwh))
         module_count = series * strings
         bank_nominal_kwh = round(module_count * module.nominal_kwh, 2)
+
+    backup_hours_actual: float | None = None
+    if battery.required and profile.battery_sizing == "hours" and essential_kw > 0:
+        backup_hours_actual = round(battery.usable_kwh / essential_kw, 1)
 
     # --- выработка ---
     monthly_generation = calculate_monthly_generation(
@@ -794,6 +960,14 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
         module_available=module is not None,
         system_key=profile.key,
         surplus_kwh=float(economics["surplus_kwh"] or 0),
+        bank=bank_plan,
+        backup_hours=data.backup_hours,
+        backup_hours_actual=backup_hours_actual,
+        essential_load_w=data.essential_load_w,
+        autonomy_days=data.autonomy_days,
+        battery_budget_share=(
+            float(budget["batteries"]) / float(budget["total"]) if budget["total"] else 0.0
+        ),
     )
 
     return {
@@ -855,6 +1029,13 @@ def run_calculation(data: CalculationInput) -> dict[str, object]:
             "dod": battery.dod,
             "round_trip_efficiency": battery.round_trip_efficiency,
             "autonomy_days": data.autonomy_days,
+            "sizing": profile.battery_sizing,
+            "backup_hours": data.backup_hours,
+            "backup_hours_actual": backup_hours_actual,
+            "essential_load_w": round(data.essential_load_w),
+            "required_usable_kwh": round(required_usable_kwh, 2),
+            "capped": bank_capped,
+            "max_modules": battery_module_limit(profile.key),
             "module_count": module_count,
             "module_name": module.name if module else None,
             "module_nominal_kwh": round(module.nominal_kwh, 2) if module else None,
@@ -896,6 +1077,12 @@ def _build_warnings(
     module_available: bool = True,
     system_key: str = "hybrid",
     surplus_kwh: float = 0.0,
+    bank: BankPlan | None = None,
+    backup_hours: float = DEFAULT_BACKUP_HOURS,
+    backup_hours_actual: float | None = None,
+    essential_load_w: float = DEFAULT_ESSENTIAL_LOAD_W,
+    autonomy_days: float = 1.0,
+    battery_budget_share: float = 0.0,
 ) -> list[dict[str, str]]:
     month_names = (
         "январе", "феврале", "марте", "апреле", "мае", "июне",
@@ -920,7 +1107,42 @@ def _build_warnings(
             }
         )
 
-    if profile.key != "on_grid" and worst_coverage < 0.8:
+    if bank is not None and bank.capped and backup_hours_actual is not None:
+        hours = f"{backup_hours_actual:.1f}".replace(".", ",").removesuffix(",0")
+        energy = f"{bank.usable_kwh:.1f}".replace(".", ",")
+        warnings.append(
+            {
+                "level": "warning",
+                "text": f"Блок из {bank.count} АКБ по {bank.module.capacity_ah} А·ч отдаёт "
+                f"{energy} кВт·ч — при нагрузке {essential_load_w:.0f} Вт этого хватит на "
+                f"{hours} ч вместо {backup_hours:.0f} ч. Больше четырёх аккумуляторов на резерв "
+                "обычно не ставят: оставьте при отключении только самое нужное или выберите "
+                "LiFePO4 — у него больше полезная ёмкость.",
+            }
+        )
+
+    if not profile.has_array:
+        warnings.append(
+            {
+                "level": "info",
+                "text": "Резервное питание не снижает счёт за электричество: аккумуляторы "
+                "заряжаются от сети, а при отключении инвертор за доли секунды переводит "
+                "важные приборы на них. Солнечные панели можно добавить позже.",
+            }
+        )
+
+    if system_key == "off_grid" and battery.required and battery_budget_share > 0.4:
+        warnings.append(
+            {
+                "level": "warning",
+                "text": f"Аккумуляторы — {battery_budget_share * 100:.0f} % стоимости станции: "
+                f"дому без сети нужен запас на {autonomy_days:.0f} сут. расхода. Если сеть "
+                "рядом есть, гибридная система с резервом на несколько часов обойдётся "
+                "в разы дешевле.",
+            }
+        )
+
+    if profile.has_array and profile.key != "on_grid" and worst_coverage < 0.8:
         warnings.append(
             {
                 "level": "warning",

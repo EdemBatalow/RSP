@@ -5,9 +5,13 @@ import { persist } from 'zustand/middleware';
 
 import * as api from '@/lib/api';
 import {
+  DEFAULT_BACKUP_HOURS,
+  DEFAULT_ESSENTIAL_LOAD_W,
   SIZING_STRATEGY,
+  SYSTEM_HAS_ARRAY,
   SYSTEM_PERFORMANCE_RATIO,
   designPoint,
+  essentialLoad,
   requiredArrayKw,
 } from '@/lib/calculations';
 import {
@@ -84,6 +88,10 @@ interface CalculatorState {
   systemType: SystemType;
   chemistry: Chemistry;
   autonomyDays: number;
+  /** Сколько часов важные приборы работают от аккумуляторов при отключении сети. */
+  backupHours: number;
+  /** Средняя мощность важных приборов, Вт — если они не отмечены в списке приборов. */
+  essentialLoadW: number;
   tariff: number;
 
   /* --- 07 оборудование: модели, выбранные вручную вместо подобранных --- */
@@ -135,6 +143,8 @@ interface CalculatorState {
   setSystemType: (value: SystemType) => void;
   setChemistry: (value: Chemistry) => void;
   setAutonomyDays: (value: number) => void;
+  setBackupHours: (value: number) => void;
+  setEssentialLoadW: (value: number) => void;
   setTariff: (value: number) => void;
   setPanelId: (value: number | null) => void;
 
@@ -152,6 +162,12 @@ interface CalculatorState {
   /** Оценка станции до ответа сервера — по тем же формулам, но на клиенте. */
   preview: () => Preview;
   hasPlace: () => boolean;
+  /** В системе есть солнечные панели — нужны шаги «Солнце» и «Крыша». */
+  hasArray: () => boolean;
+  /** Мощность важных приборов для расчёта: по отмеченным приборам или заданная вручную. */
+  effectiveEssentialLoad: () => number;
+  /** Важные приборы отмечены в списке — мощность считается по ним. */
+  essentialFromDevices: () => boolean;
   canCalculate: () => boolean;
   /** Данные правились после расчёта — показанный результат больше не про них. */
   isStale: () => boolean;
@@ -200,6 +216,8 @@ function signatureOf(state: CalculatorState): string {
     state.systemType,
     state.chemistry,
     state.autonomyDays,
+    state.backupHours,
+    state.effectiveEssentialLoad(),
     state.tariff,
     state.panelId,
     state.inverterId,
@@ -232,6 +250,8 @@ const INITIAL = {
   systemType: 'hybrid' as SystemType,
   chemistry: 'AGM' as Chemistry,
   autonomyDays: 2,
+  backupHours: DEFAULT_BACKUP_HOURS,
+  essentialLoadW: DEFAULT_ESSENTIAL_LOAD_W,
   tariff: 6,
   panelId: null as number | null,
   inverterId: null as number | null,
@@ -383,6 +403,9 @@ export const useCalculator = create<CalculatorState>()(
       setSystemType: (systemType) => set({ systemType }),
       setChemistry: (chemistry) => set({ chemistry }),
       setAutonomyDays: (autonomyDays) => set({ autonomyDays }),
+      setBackupHours: (backupHours) => set({ backupHours }),
+      setEssentialLoadW: (essentialLoadW) =>
+        set({ essentialLoadW: Math.max(50, Math.min(20000, Math.round(essentialLoadW) || 0)) }),
       setTariff: (tariff) => set({ tariff: Math.max(0.5, tariff) }),
       setPanelId: (panelId) => set({ panelId }),
 
@@ -408,7 +431,7 @@ export const useCalculator = create<CalculatorState>()(
         const panelPowerW = state.result?.array.panel_power_w ?? DEFAULT_PANEL_W;
         const monthlyPoa = state.tiltData?.monthly_poa ?? null;
 
-        if (!monthlyPoa) {
+        if (!monthlyPoa || !SYSTEM_HAS_ARRAY[state.systemType]) {
           return {
             poa: null,
             designMonth: null,
@@ -443,6 +466,19 @@ export const useCalculator = create<CalculatorState>()(
         return Boolean(state.regionSlug) || (state.latitude !== null && state.longitude !== null);
       },
 
+      hasArray: () => SYSTEM_HAS_ARRAY[get().systemType],
+
+      essentialFromDevices: () => {
+        const state = get();
+        return state.loadMode === 'devices' && state.devices.some((device) => device.essential);
+      },
+
+      effectiveEssentialLoad: () => {
+        const state = get();
+        if (state.essentialFromDevices()) return Math.max(50, essentialLoad(state.devices));
+        return state.essentialLoadW;
+      },
+
       canCalculate: () => {
         const state = get();
         return summarize(state.monthly).annualKwh > 0 && state.hasPlace();
@@ -465,6 +501,8 @@ export const useCalculator = create<CalculatorState>()(
           devices: null,
           manual_daily_kwh: null,
           autonomy_days: state.autonomyDays,
+          backup_hours: state.backupHours,
+          essential_load_w: state.effectiveEssentialLoad(),
           system_type: state.systemType,
           battery_chemistry: state.chemistry,
           region_slug: state.regionSlug,
@@ -615,6 +653,8 @@ export const useCalculator = create<CalculatorState>()(
         systemType: state.systemType,
         chemistry: state.chemistry,
         autonomyDays: state.autonomyDays,
+        backupHours: state.backupHours,
+        essentialLoadW: state.essentialLoadW,
         tariff: state.tariff,
         panelId: state.panelId,
         inverterId: state.inverterId,

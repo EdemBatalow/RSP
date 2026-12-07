@@ -29,6 +29,8 @@ export interface DerivationLink {
 export function derivation(result: CalculationResult): DerivationLink[] {
   const { system, consumption, tilt, array } = result;
 
+  if (array.panel_count === 0) return backupDerivation(result);
+
   const designDaily =
     system.design_month !== null
       ? consumption.monthly_profile_kwh[system.design_month - 1] /
@@ -82,6 +84,62 @@ export function derivation(result: CalculationResult): DerivationLink[] {
       value: num(array.power_kw, 2),
       unit: 'кВт',
       note: `выработка ${num(result.generation.annual_kwh)} кВт·ч в год`,
+      accent: true,
+    },
+  ];
+}
+
+/**
+ * Резервное питание без панелей: важные приборы → часы отключения → энергия →
+ * номинал с учётом глубины разряда → блок из 1–4 аккумуляторов.
+ */
+export function backupDerivation(result: CalculationResult): DerivationLink[] {
+  const { battery } = result;
+  const essentialW = battery.essential_load_w ?? 0;
+  const hours = battery.backup_hours ?? 0;
+  const required = battery.required_usable_kwh ?? (essentialW / 1000) * hours;
+  const bank =
+    battery.module_count && battery.module_name
+      ? `${battery.module_count} × ${battery.module_name}`
+      : `${num(battery.capacity_ah, 0)} А·ч при ${battery.system_voltage} В`;
+
+  return [
+    {
+      key: 'load',
+      label: 'Важные приборы',
+      value: num(essentialW, 0),
+      unit: 'Вт в среднем',
+      note: 'то, что должно работать, пока нет света',
+    },
+    {
+      key: 'hours',
+      label: 'Время без сети',
+      value: num(hours, 0),
+      unit: 'ч',
+      note: 'сколько аккумуляторы держат нагрузку',
+    },
+    {
+      key: 'required',
+      label: 'Энергия до нагрузки',
+      value: num(required, 2),
+      unit: 'кВт·ч',
+      note: `${num(essentialW / 1000, 2)} кВт × ${num(hours, 0)} ч`,
+    },
+    {
+      key: 'bank',
+      label: 'Батарейный блок',
+      value: num(battery.nominal_kwh, 1),
+      unit: 'кВт·ч номинал',
+      note: `${bank}; до нагрузки доходит ${num(battery.usable_kwh, 1)} кВт·ч`,
+    },
+    {
+      key: 'power',
+      label: 'Резерв',
+      value: num(battery.backup_hours_actual ?? 0, 1),
+      unit: 'ч',
+      note: battery.capped
+        ? `больше ${battery.max_modules ?? 4} АКБ не ставим — это меньше запрошенных ${num(hours, 0)} ч`
+        : `не меньше запрошенных ${num(hours, 0)} ч`,
       accent: true,
     },
   ];

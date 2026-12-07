@@ -40,11 +40,14 @@ export function StepRail({
   maxStep,
   hasResult,
   onSelect,
+  skipped = [],
 }: {
   current: number;
   maxStep: number;
   hasResult: boolean;
   onSelect: (step: number) => void;
+  /** Шаги, которые для этой системы не нужны: у резервного питания нет солнца и крыши. */
+  skipped?: number[];
 }) {
   const reduced = useReducedMotion();
   const active = STEPS.find((step) => step.number === current) ?? STEPS[0];
@@ -79,8 +82,9 @@ export function StepRail({
         {STEPS.map((step) => {
           const isActive = step.number === current;
           const done = step.number < current;
+          const isSkipped = skipped.includes(step.number);
           const reachable =
-            step.number <= maxStep && (step.number < STEP_EQUIPMENT || hasResult);
+            !isSkipped && step.number <= maxStep && (step.number < STEP_EQUIPMENT || hasResult);
           const afterResult = step.number === STEP_EQUIPMENT;
           const goal = step.number === STEP_RESULT;
 
@@ -124,7 +128,9 @@ export function StepRail({
                         ? 'text-graphite-600 group-hover:text-graphite-900'
                         : 'text-graphite-400',
                     goal && !isActive && 'font-medium',
+                    isSkipped && 'line-through decoration-graphite-300',
                   )}
+                  title={isSkipped ? 'Не нужен: система без солнечных панелей' : undefined}
                 >
                   {step.label}
                 </span>

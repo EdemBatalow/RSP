@@ -10,6 +10,7 @@ import { ComponentCard } from '@/components/equipment/ComponentCard';
 import type { Spec } from '@/components/equipment/ComponentCard';
 import { OfferPreview } from '@/components/offer/OfferPreview';
 import { EnergyBalance } from '@/components/project/EnergyBalance';
+import { reserveLabel, reserveReason } from '@/lib/reserve';
 import { energyBalance } from '@/lib/balance';
 import { RoofShowcase } from '@/components/roof/RoofShowcase';
 import { Button } from '@/components/ui/Button';
@@ -120,6 +121,8 @@ export function StepProject({
           systemType: state.systemType,
           chemistry: state.chemistry,
           autonomyDays: state.autonomyDays,
+          backupHours: state.backupHours,
+          essentialLoadW: state.essentialLoadW,
           tariff: state.tariff,
           panelCountOverride: state.panelCountOverride,
           panelId: state.panelId,
@@ -156,9 +159,12 @@ export function StepProject({
 
         <Path />
 
-        <Year configuration={configuration} />
-
-        <EnergyBalance configuration={configuration} />
+        {configuration.metrics.panel_count > 0 && (
+          <>
+            <Year configuration={configuration} />
+            <EnergyBalance configuration={configuration} />
+          </>
+        )}
 
         <Kit configuration={configuration} />
 
@@ -202,6 +208,9 @@ function Hero({
   animate: boolean;
 }) {
   const { metrics, selection } = configuration;
+  // Резервное питание: панелей нет, главная величина — часы резерва.
+  const hasArray = metrics.panel_count > 0;
+  const hours = metrics.backup_hours ?? 0;
   // Та же величина, что в блоке баланса ниже: две разные цифры под одинаковой
   // подписью «покрытие» на одном экране читаются как ошибка расчёта.
   const balance = energyBalance(
@@ -218,23 +227,29 @@ function Hero({
               падеже и не склоняются, поэтому место стоит отдельной строкой, а
               не внутри фразы: «для дома в Симферополь» читается как ошибка. */}
           <h2 className="type-headline text-graphite-900 md:mt-3">
-            Солнечная станция для вашего дома
+            {hasArray ? 'Солнечная станция для вашего дома' : 'Резервное питание для вашего дома'}
           </h2>
           <p className="type-index mt-4 text-graphite-500">
-            {place} · {num(configuration.metrics.array_power_kw, 2)} кВт
+            {place} ·{' '}
+            {hasArray
+              ? `${num(configuration.metrics.array_power_kw, 2)} кВт`
+              : `резерв ${num(hours, 1)} ч`}
           </p>
         </div>
         <div className="col-span-12 lg:col-span-4 lg:col-start-9">
           <p className="type-body max-w-[42ch] text-graphite-600">
-            {metrics.system_label} система на {metrics.panel_count}{' '}
-            {panelsWord(metrics.panel_count)}. Всё, что вы указали на предыдущих шагах, сведено
-            здесь — от расхода до конкретных моделей из каталога.
+            {hasArray
+              ? `${metrics.system_label} система на ${metrics.panel_count} ${panelsWord(metrics.panel_count)}.`
+              : `Инвертор и ${metrics.module_count ?? ''} АКБ: при отключении сети важные приборы работают около ${num(hours, 1)} ч, заряжаются аккумуляторы от сети.`}{' '}
+            Всё, что вы указали на предыдущих шагах, сведено здесь — от расхода до конкретных
+            моделей из каталога.
           </p>
         </div>
       </div>
 
       {/* Изображение работает во всю ширину рабочей области: это главный
           результат, и обрамлять его карточкой значит его же уменьшить. */}
+      {hasArray && (
       <figure className="relative mt-8">
         <RoofShowcase
           layout={layout}
@@ -271,6 +286,7 @@ function Hero({
           )}
         </figcaption>
       </figure>
+      )}
 
       {/* ---------------------------------------------- 2. основной результат */}
       <div className="grid-12 mt-12 items-start gap-y-10">
@@ -278,44 +294,60 @@ function Hero({
           <div className="type-index text-graphite-500">Ваша система</div>
           <div className="mt-4 flex items-baseline gap-3">
             <Live
-              value={metrics.array_power_kw}
-              digits={2}
+              value={hasArray ? metrics.array_power_kw : hours}
+              digits={hasArray ? 2 : 1}
               duration={1100}
               className="type-figure text-green-700"
             />
-            <span className="type-lede text-graphite-600">кВт</span>
+            <span className="type-lede text-graphite-600">{hasArray ? 'кВт' : 'ч резерва'}</span>
           </div>
           <div className="mt-6 flex flex-wrap gap-2">
             <Tag tone="green">{metrics.system_label}</Tag>
             <Tag tone="cyan">{configuration.title}</Tag>
-            {selection.batteries && (
-              <Tag>{num(metrics.autonomy_days, 0)} сут автономии</Tag>
-            )}
+            {selection.batteries && <Tag>{reserveLabel(metrics)}</Tag>}
           </div>
         </div>
 
         <dl className="col-span-12 grid grid-cols-2 gap-x-8 gap-y-8 border-t border-[var(--rule)] pt-8 sm:grid-cols-3 lg:col-span-6 lg:col-start-7">
-          <Metric
-            label="Модулей"
-            value={String(metrics.panel_count)}
-            unit={`× ${metrics.panel_power_w} Вт`}
-          />
-          <Metric
-            label="Площадь массива"
-            value={num(metrics.area_m2, 1)}
-            unit="м² кровли"
-          />
-          <Metric
-            label="Выработка"
-            value={num(metrics.annual_generation_kwh)}
-            unit="кВт·ч в год"
-          />
-          <Metric
-            label="Покрытие расхода"
-            value={num(balance.coveredPercent, 0)}
-            unit="% закрывает солнце"
-            accent
-          />
+          {hasArray ? (
+            <>
+              <Metric
+                label="Модулей"
+                value={String(metrics.panel_count)}
+                unit={`× ${metrics.panel_power_w} Вт`}
+              />
+              <Metric
+                label="Площадь массива"
+                value={num(metrics.area_m2, 1)}
+                unit="м² кровли"
+              />
+              <Metric
+                label="Выработка"
+                value={num(metrics.annual_generation_kwh)}
+                unit="кВт·ч в год"
+              />
+              <Metric
+                label="Покрытие расхода"
+                value={num(balance.coveredPercent, 0)}
+                unit="% закрывает солнце"
+                accent
+              />
+            </>
+          ) : (
+            <>
+              <Metric
+                label="Резерв"
+                value={num(hours, 1)}
+                unit="ч при отключении сети"
+                accent
+              />
+              <Metric
+                label="Аккумуляторов"
+                value={String(selection.batteries?.quantity ?? metrics.module_count ?? 0)}
+                unit={selection.batteries ? `по ${selection.batteries.capacity_ah} А·ч` : 'шт'}
+              />
+            </>
+          )}
           <Metric
             label="Инвертор"
             value={num(selection.inverter?.total_power_kw ?? metrics.inverter_power_kw, 2)}
@@ -434,7 +466,11 @@ function Path() {
       label: 'Схема',
       value: result.system.label,
       note: result.battery.required
-        ? `${num(result.battery.autonomy_days, 0)} сут без солнца`
+        ? reserveReason({
+            battery_sizing: result.battery.sizing,
+            backup_hours: result.battery.backup_hours_actual,
+            autonomy_days: result.battery.autonomy_days,
+          })
         : 'без накопителя',
     },
     {
@@ -455,7 +491,12 @@ function Path() {
       </div>
 
       <ol className="mt-4 grid grid-cols-2 gap-px border border-[var(--rule)] bg-[var(--rule)] sm:grid-cols-3 lg:grid-cols-6">
-        {steps.map((item, index) => (
+        {steps
+          .filter(
+            (item) =>
+              result.array.panel_count > 0 || (item.step !== STEP_SUN && item.step !== STEP_ROOF),
+          )
+          .map((item, index) => (
           <li key={item.step} className="bg-paper-0">
             <button
               type="button"
@@ -565,9 +606,11 @@ function Kit({ configuration }: { configuration: Configuration }) {
             headline={num(selection.inverter.total_power_kw, 2)}
             headlineUnit="кВт длительной"
             reason={
-              selection.inverter.battery_voltage
-                ? `Гибридный, шина ${selection.inverter.battery_voltage} В — держит и массив, и накопитель.`
-                : 'Принимает массив и отдаёт переменный ток в сеть дома.'
+              !selection.panels && selection.inverter.battery_voltage
+                ? `Шина ${selection.inverter.battery_voltage} В — заряжает аккумуляторы от сети и за доли секунды переключает дом на них.`
+                : selection.inverter.battery_voltage
+                  ? `Гибридный, шина ${selection.inverter.battery_voltage} В — держит и массив, и накопитель.`
+                  : 'Принимает массив и отдаёт переменный ток в сеть дома.'
             }
             specs={inverterSpecs(configuration)}
             totalPrice={selection.inverter.total_price}
@@ -587,7 +630,7 @@ function Kit({ configuration }: { configuration: Configuration }) {
             quantityUnit={piecesWord(selection.batteries.quantity)}
             headline={num(selection.batteries.total_nominal_kwh, 1)}
             headlineUnit="кВт·ч номинала"
-            reason={`${num(selection.batteries.energy_to_load_kwh, 1)} кВт·ч доходит до нагрузки — ${num(configuration.metrics.autonomy_days, 0)} сут без солнца.`}
+            reason={`${num(selection.batteries.energy_to_load_kwh, 1)} кВт·ч доходит до нагрузки — ${reserveReason(configuration.metrics)}.`}
             specs={batterySpecs(configuration)}
             totalPrice={selection.batteries.total_price}
             unitPrice={selection.batteries.price}
@@ -623,13 +666,23 @@ function Cost({ configuration, tariff }: { configuration: Configuration; tariff:
         </div>
         <dl className="mt-7">
           <Row term="Оборудование" value={money(totals.equipment)} />
-          <Row term="Крепления" value={money(totals.mounting)} />
+          {totals.mounting > 0 && <Row term="Крепления" value={money(totals.mounting)} />}
           <Row term="Кабель и защита" value={money(totals.wiring)} />
           <Row term="Монтаж" value={money(totals.installation)} />
           <Row term="Итого" value={money(totals.total)} accent />
         </dl>
       </div>
 
+      {metrics.panel_count === 0 ? (
+        <div className="col-span-12 lg:col-span-6 lg:col-start-7">
+          <h3 className="type-index text-graphite-500">Экономика</h3>
+          <p className="type-body mt-4 max-w-[46ch] text-graphite-600">
+            Резервное питание не экономит на счёте: аккумуляторы заряжаются от сети. Его ценность —
+            свет, холодильник и связь во время отключений. Цены — из каталога «{SHOP_NAME}» на
+            дату расчёта, монтаж уточняется на объекте.
+          </p>
+        </div>
+      ) : (
       <div className="col-span-12 lg:col-span-6 lg:col-start-7">
         <h3 className="type-index text-graphite-500">Экономика</h3>
         <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-7">
@@ -651,6 +704,7 @@ function Cost({ configuration, tariff }: { configuration: Configuration; tariff:
           из каталога «{SHOP_NAME}» на дату расчёта, монтаж уточняется на объекте.
         </p>
       </div>
+      )}
     </section>
   );
 }

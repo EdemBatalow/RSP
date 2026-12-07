@@ -41,6 +41,8 @@ export function SystemDiagram({
   const reduced = useReducedMotion();
   const { selection, metrics } = configuration;
   const hasBattery = Boolean(selection.batteries);
+  // Резервное питание: панелей нет, источник заряда — сеть.
+  const hasArray = metrics.panel_count > 0;
 
   /*
    * Схема описывает систему, которую человек покупает, а не расчётную
@@ -94,11 +96,15 @@ export function SystemDiagram({
         className="w-full"
         role="img"
         aria-label={
-          `Схема системы: массив ${num(metrics.array_power_kw, 2)} кВт, ` +
+          (hasArray
+            ? `Схема системы: массив ${num(metrics.array_power_kw, 2)} кВт, `
+            : 'Схема резервного питания: сеть, ') +
           `инвертор ${num(inverterKw, 2)} кВт` +
           (hasBattery ? `, накопитель ${num(batteryKwh, 1)} кВт·ч` : ', без накопителя')
         }
       >
+        {hasArray ? (
+        <>
         {/* ------------------------------------------------------- солнце */}
         <motion.g {...appear(1)}>
           <circle cx="96" cy="42" r="13" fill={SUN} />
@@ -132,6 +138,21 @@ export function SystemDiagram({
             muted
           />
         </motion.g>
+        </>
+        ) : (
+          /* -------------------------------------------- сеть вместо панелей */
+          <motion.g {...appear(1)}>
+            <path
+              d="M96 44 L74 160 M96 44 L118 160 M80 84 H112 M84 116 H108 M70 84 H122"
+              fill="none"
+              stroke={INK}
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <Caption x={96} y={196} title="Сеть" value="~ 230 В" />
+            <Caption x={96} y={214} title="" value="заряжает аккумуляторы" muted />
+          </motion.g>
+        )}
 
         {/* --------------------------------------- линия постоянного тока */}
         <motion.line
@@ -139,7 +160,7 @@ export function SystemDiagram({
           y1="120"
           x2="292"
           y2="120"
-          stroke={DC}
+          stroke={hasArray ? DC : AC}
           strokeWidth="2"
           {...draw(2)}
         />
@@ -148,11 +169,11 @@ export function SystemDiagram({
           y="110"
           textAnchor="middle"
           fontSize="11"
-          fill={DC}
+          fill={hasArray ? DC : AC}
           fontFamily="var(--font-data)"
           {...appear(2)}
         >
-          = постоянный
+          {hasArray ? '= постоянный' : '~ сеть'}
         </motion.text>
 
         {/* ----------------------------------------------------- инвертор */}
@@ -259,7 +280,16 @@ export function SystemDiagram({
             strokeLinejoin="round"
           />
           <rect x="572" y="118" width="28" height="30" fill="var(--color-paper-200)" />
-          <Caption x={586} y={196} title="Дом" value={`${num(metrics.annual_generation_kwh)} кВт·ч/год`} />
+          <Caption
+            x={586}
+            y={196}
+            title="Дом"
+            value={
+              hasArray
+                ? `${num(metrics.annual_generation_kwh)} кВт·ч/год`
+                : `резерв ${num(metrics.backup_hours ?? 0, 1)} ч`
+            }
+          />
           {/* Расход, а не «покрытие»: отношение годовых сумм бывает больше ста
               процентов и спорит с энергетическим балансом на том же экране, где
               доля закрытого расхода считается по месяцам. */}

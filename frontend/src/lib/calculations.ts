@@ -15,7 +15,33 @@ export const SYSTEM_PERFORMANCE_RATIO: Record<SystemType, number> = {
   off_grid: 0.62,
   hybrid: 0.72,
   on_grid: 0.78,
+  backup: 0,
 };
+
+/** Есть ли в системе солнечные панели. Резервное питание — только инвертор и АКБ. */
+export const SYSTEM_HAS_ARRAY: Record<SystemType, boolean> = {
+  off_grid: true,
+  hybrid: true,
+  on_grid: true,
+  backup: false,
+};
+
+/**
+ * Как считается накопитель — зеркало `battery_sizing` на бэкенде.
+ * Автономному дому нужны сутки расхода, гибридной системе и резервному питанию —
+ * часы работы важных приборов при отключении сети.
+ */
+export const BATTERY_SIZING: Record<SystemType, 'days' | 'hours' | 'none'> = {
+  off_grid: 'days',
+  hybrid: 'hours',
+  on_grid: 'none',
+  backup: 'hours',
+};
+
+/** Больше четырёх аккумуляторов в блок резерва не ставят: 1 на 12 В, 2 на 24 В, 4 на 48 В. */
+export const MAX_BACKUP_BATTERY_MODULES = 4;
+export const DEFAULT_BACKUP_HOURS = 6;
+export const DEFAULT_ESSENTIAL_LOAD_W = 500;
 
 export const CHEMISTRY: Record<Chemistry, { label: string; dod: number; roundTrip: number }> = {
   AGM: { label: 'AGM', dod: 0.5, roundTrip: 0.85 },
@@ -71,6 +97,32 @@ export function batteryPreview(
   const usable = dailyKwh * autonomyDays;
   const nominal = usable / Math.max(0.05, profile.dod * profile.roundTrip * INVERTER_EFFICIENCY);
   return { usable, nominal };
+}
+
+/**
+ * Резерв на время отключения сети: важные приборы × часы.
+ * Номинал больше полезной энергии на глубину разряда и КПД цепи.
+ */
+export function backupPreview(
+  essentialLoadW: number,
+  hours: number,
+  chemistry: Chemistry,
+): { usable: number; nominal: number } {
+  const profile = CHEMISTRY[chemistry];
+  const usable = (Math.max(0, essentialLoadW) / 1000) * Math.max(0, hours);
+  const nominal = usable / Math.max(0.05, profile.dod * profile.roundTrip * INVERTER_EFFICIENCY);
+  return { usable, nominal };
+}
+
+/**
+ * Средняя мощность отмеченных приборов, Вт: суточная энергия, разложенная на 24 часа.
+ * Холодильник на 150 Вт, работающий 8 ч в сутки, в среднем тянет 50 Вт.
+ */
+export function essentialLoad(devices: DeviceInput[]): number {
+  const daily = devices
+    .filter((device) => device.essential)
+    .reduce((sum, device) => sum + device.power_w * device.hours_per_day * device.quantity, 0);
+  return Math.round(daily / 24);
 }
 
 /**
@@ -146,6 +198,7 @@ export const SIZING_STRATEGY: Record<SystemType, 'worst_month' | 'annual_average
   off_grid: 'worst_month',
   hybrid: 'annual_average',
   on_grid: 'annual_average',
+  backup: 'annual_average',
 };
 
 export interface DesignPoint {

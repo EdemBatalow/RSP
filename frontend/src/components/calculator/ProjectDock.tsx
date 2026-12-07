@@ -80,7 +80,9 @@ export function ProjectDock({
       },
     ];
 
-  if (state.tiltData) {
+  const hasArray = state.hasArray();
+
+  if (state.tiltData && hasArray) {
     figures.push({
       key: 'sun',
       label: 'Солнце',
@@ -92,7 +94,24 @@ export function ProjectDock({
 
   const configuration = state.activeConfiguration();
 
-  if (configuration) {
+  if (!hasArray) {
+    // Резервное питание: главная величина — сколько часов продержатся важные приборы.
+    const hours = configuration
+      ? configuration.metrics.backup_hours
+      : state.result?.battery.backup_hours_actual;
+    if (hours != null) {
+      figures.push({ key: 'power', label: 'Резерв', value: hours, digits: 1, unit: 'ч' });
+    }
+    if (configuration) {
+      figures.push({
+        key: 'price',
+        label: 'Комплект',
+        value: configuration.metrics.total_price,
+        digits: 0,
+        unit: '₽ под ключ',
+      });
+    }
+  } else if (configuration) {
     figures.push({
       key: 'power',
       label: 'Система',
@@ -159,7 +178,10 @@ export function ProjectDock({
             : // На шагах перехода короткая форма — просто «Далее»: название
             // следующего шага и так стоит в полосе прогресса, а одно
             // существительное на кнопке действием не читается.
-            ['Далее', `Далее · ${NEXT_LABEL[state.step] ?? ''}`];
+            [
+              'Далее',
+              `Далее · ${!hasArray && state.step === 2 ? 'Система' : (NEXT_LABEL[state.step] ?? '')}`,
+            ];
 
   return (
     <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[var(--rule-strong)] bg-paper-0/96 backdrop-blur-[6px]">

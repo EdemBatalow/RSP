@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.calculator import CalculationRequest
 
 InverterType = Literal["hybrid", "off_grid", "on_grid"]
+#: Тип системы для подбора: как у инверторов плюс резервное питание без панелей.
+SelectionSystemType = Literal["hybrid", "off_grid", "on_grid", "backup"]
 BatteryType = Literal["AGM", "GEL", "LiFePO4"]
 
 
@@ -193,13 +195,13 @@ class BatteryOut(ORMBase):
 
 
 class EquipmentSelectRequest(BaseModel):
-    pv_power_kw: float = Field(gt=0, le=1000)
+    pv_power_kw: float = Field(ge=0, le=1000, description="0 — комплект без панелей")
     battery_usable_kwh: float = Field(
         default=0.0, ge=0, le=5000, description="Полезная энергия, которую блок отдаёт нагрузке"
     )
     inverter_power_kw: float = Field(gt=0, le=500)
     surge_power_kw: float = Field(default=0.0, ge=0, le=1000)
-    system_type: InverterType = "hybrid"
+    system_type: SelectionSystemType = "hybrid"
     system_voltage: int = Field(default=48, ge=12, le=800)
     chemistry: BatteryType | None = None
 
@@ -303,6 +305,9 @@ class ConfigurationMetricsOut(BaseModel):
     worst_month_coverage_percent: float
     battery_nominal_kwh: float
     autonomy_days: float
+    battery_sizing: str = "none"
+    backup_hours: float | None = None
+    module_count: int | None = None
     inverter_power_kw: float
     system_type: str
     system_label: str

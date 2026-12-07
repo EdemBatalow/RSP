@@ -28,7 +28,8 @@ def system_types() -> list[dict[str, object]]:
     return [
         {"key": profile.key, "label": profile.label,
          "performance_ratio": profile.performance_ratio, "needs_battery": profile.needs_battery,
-         "sizing_strategy": profile.sizing_strategy}
+         "sizing_strategy": profile.sizing_strategy, "has_array": profile.has_array,
+         "battery_sizing": profile.battery_sizing}
         for profile in SYSTEM_PROFILES.values()
     ]
 

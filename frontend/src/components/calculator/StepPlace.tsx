@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Ask, Row, ToolHead } from '@/components/calculator/parts';
 import { NumberInput } from '@/components/ui/Field';
-import { Note, Spinner, Tag } from '@/components/ui/Primitives';
+import { Note, OptionRows, Spinner, Tag } from '@/components/ui/Primitives';
 import * as api from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { annualPsh } from '@/lib/calculations';
@@ -20,6 +20,19 @@ import { useCalculator } from '@/store/calculator';
  * но не проходной: как только место выбрано, сервер отдаёт помесячный приход, и
  * человек сразу видит, с чем ему предстоит работать.
  */
+
+const PANEL_OPTIONS: Array<{ value: 'panels' | 'backup'; label: string; hint: string }> = [
+  {
+    value: 'panels',
+    label: 'С солнечными панелями',
+    hint: 'Станция на крыше или участке: снижает счёт и держит дом при отключениях.',
+  },
+  {
+    value: 'backup',
+    label: 'Без панелей — резервное питание',
+    hint: 'Квартира или дом без места под панели: инвертор и аккумуляторы заряжаются от сети и держат важные приборы, пока света нет.',
+  },
+];
 
 const SOURCE_LABEL: Record<string, string> = {
   nasa: 'NASA POWER',
@@ -101,6 +114,20 @@ export function StepPlace() {
             </p>
           )}
         </div>
+
+        <section className="mt-10 border-t border-[var(--rule)] pt-6">
+          <h3 className="type-subtitle">Солнечные панели</h3>
+          <OptionRows
+            ariaLabel="Солнечные панели"
+            className="mt-4"
+            options={PANEL_OPTIONS}
+            value={state.systemType === 'backup' ? 'backup' : 'panels'}
+            onChange={(value) => {
+              if (value === 'backup') state.setSystemType('backup');
+              else if (state.systemType === 'backup') state.setSystemType('hybrid');
+            }}
+          />
+        </section>
       </div>
 
       <div className="col-span-12 lg:col-span-7 lg:col-start-6 xl:col-span-8 xl:col-start-5">

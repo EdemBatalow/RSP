@@ -16,7 +16,10 @@ from app.services.calculations import (
     BATTERY_CHEMISTRY,
     FALLBACK_PRICES,
     INVERTER_EFFICIENCY,
+    BatteryModule,
     PriceHints,
+    battery_module_limit,
+    plan_battery_bank,
 )
 
 # Панели ниже этой мощности — для дачных и мобильных задач, в домовой массив не идут.
@@ -117,9 +120,34 @@ def get_reference_battery(repository: EquipmentRepository, chemistry: str | None
     return min(candidates, key=lambda item: float(item.price) / max(item.nominal_kwh, 0.001))
 
 
+def as_module(battery: Battery) -> BatteryModule:
+    return BatteryModule(
+        name=battery.name,
+        chemistry=battery.type,
+        capacity_ah=battery.capacity_ah,
+        voltage=battery.voltage,
+        dod=float(battery.dod),
+        price=float(battery.price),
+        id=battery.id,
+    )
+
+
+def get_battery_modules(repository: EquipmentRepository, chemistry: str | None) -> list[BatteryModule]:
+    """Аккумуляторы выбранного типа, из которых можно собрать домашний блок."""
+    return [
+        as_module(item)
+        for item in _active_batteries(repository)
+        if item.capacity_ah >= MIN_HOUSE_BATTERY_AH
+        and (chemistry is None or item.type.lower() == chemistry.lower())
+    ]
+
+
 def select_panels(
     repository: EquipmentRepository, required_power_w: float, panel_id: int | None = None
 ) -> SelectionItem | None:
+    if required_power_w <= 0:
+        # Резервное питание: панелей в комплекте нет.
+        return None
     panels = _active_panels(repository)
     if not panels:
         return None
@@ -174,6 +202,8 @@ def select_inverter(
         "off_grid": {"off_grid", "hybrid"},
         "hybrid": {"hybrid"},
         "on_grid": {"on_grid", "hybrid"},
+        # Резервному питанию нужен инвертор с зарядом от сети: автономный ИБП или гибрид.
+        "backup": {"off_grid", "hybrid"},
     }.get(system_type, {"hybrid"})
 
     candidates = [item for item in inverters if item.type in accepted_types] or inverters
@@ -219,6 +249,7 @@ def select_batteries(
     system_voltage: int,
     chemistry: str | None = None,
     battery_id: int | None = None,
+    max_modules: int | None = None,
 ) -> tuple[SelectionItem, dict[str, int]] | None:
     """Подбор батарейного блока под требуемую полезную энергию.
 
@@ -257,6 +288,26 @@ def select_batteries(
         if not candidates:
             return None
 
+        if max_modules is not None:
+            # Блок резерва — не больше max_modules аккумуляторов: из допустимых
+            # блоков берём самый дешёвый, которого хватает, иначе самый ёмкий.
+            plan = plan_battery_bank(
+                required_usable_kwh, system_voltage, [as_module(item) for item in candidates],
+                max_modules,
+            )
+            planned = (
+                next((item for item in candidates if item.id == plan.module.id), None)
+                if plan is not None
+                else None
+            )
+            if plan is not None and planned is not None:
+                unit_price = float(planned.price)
+                topology = {"series": plan.series, "strings": plan.strings, "total": plan.count}
+                return (
+                    SelectionItem(plan.count, unit_price, round(unit_price * plan.count, 2), planned),
+                    topology,
+                )
+
         def price_per_usable_kwh(item: Battery) -> float:
             # Сравниваем по цене полезного киловатт-часа: дешёвый AGM с глубиной
             # разряда 50 % на деле дороже литиевого модуля вдвое.
@@ -280,6 +331,8 @@ def select_batteries(
     series = max(1, system_voltage // chosen.voltage)
     string_kwh = series * chosen.capacity_ah * chosen.voltage / 1000.0
     strings = max(1, math.ceil(required_nominal_kwh / string_kwh)) if string_kwh else 1
+    if max_modules is not None:
+        strings = min(strings, max(1, max_modules // series))
     quantity = series * strings
 
     unit_price = float(chosen.price)
@@ -391,7 +444,10 @@ def select_equipment(
         if actual_voltage:
             system_voltage = int(actual_voltage)
 
-    batteries = select_batteries(repository, battery_usable_kwh, system_voltage, chemistry, battery_id)
+    batteries = select_batteries(
+        repository, battery_usable_kwh, system_voltage, chemistry, battery_id,
+        max_modules=battery_module_limit(system_type),
+    )
 
     panels_payload = _panel_payload(panels) if panels else None
     inverter_payload = _inverter_payload(inverter) if inverter else None
@@ -408,7 +464,7 @@ def select_equipment(
     installation = round((equipment_total + mounting + wiring) * 0.18)
 
     missing: list[str] = []
-    if panels_payload is None:
+    if panels_payload is None and pv_power_w > 0:
         missing.append("panels")
     if inverter_payload is None:
         missing.append("inverter")

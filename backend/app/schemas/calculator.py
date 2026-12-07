@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-SystemType = Literal["off_grid", "hybrid", "on_grid"]
+SystemType = Literal["off_grid", "hybrid", "on_grid", "backup"]
 Chemistry = Literal["AGM", "GEL", "LiFePO4"]
 
 
@@ -31,7 +31,18 @@ class CalculationRequest(BaseModel):
         description="Расход по месяцам из квитанций, кВт·ч: ровно 12 значений, январь → декабрь",
     )
 
-    autonomy_days: float = Field(default=2.0, ge=0.5, le=7)
+    autonomy_days: float = Field(
+        default=2.0, ge=0.5, le=7, description="Запас автономного дома без сети, сутки расхода"
+    )
+    backup_hours: float = Field(
+        default=6.0, ge=1, le=72,
+        description="Гибридная система и резервное питание: сколько часов важные приборы "
+        "работают от аккумуляторов при отключении сети",
+    )
+    essential_load_w: float = Field(
+        default=500.0, ge=50, le=20_000,
+        description="Средняя мощность важных приборов на время отключения сети, Вт",
+    )
     system_type: SystemType = "hybrid"
     battery_chemistry: Chemistry = "AGM"
 
@@ -158,6 +169,13 @@ class BatteryOut(BaseModel):
     dod: float
     round_trip_efficiency: float
     autonomy_days: float
+    sizing: Literal["days", "hours", "none"] = "none"
+    backup_hours: float | None = None
+    backup_hours_actual: float | None = None
+    essential_load_w: float | None = None
+    required_usable_kwh: float = 0.0
+    capped: bool = False
+    max_modules: int | None = None
     module_count: int | None = None
     module_name: str | None = None
     module_nominal_kwh: float | None = None

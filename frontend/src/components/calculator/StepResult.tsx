@@ -46,6 +46,13 @@ export function StepResult({ result }: { result: CalculationResult }) {
   const { array, battery, inverter, generation, budget, consumption, tilt, system, economics } =
     result;
   const chain = derivation(result);
+  // Резервное питание: панелей нет, главная величина — часы работы при отключении сети.
+  const hasArray = array.panel_count > 0;
+  const backupHours = battery.backup_hours_actual ?? null;
+  const reserveNote =
+    battery.sizing === 'hours' && backupHours !== null
+      ? `резерв ${num(backupHours, 1)} ч при ${num(battery.essential_load_w ?? 0, 0)} Вт`
+      : `автономия ${num(battery.autonomy_days, 0)} сут`;
 
   const handleSave = async () => {
     if (!user) {
@@ -56,7 +63,9 @@ export function StepResult({ result }: { result: CalculationResult }) {
     setSaveError(null);
     try {
       const payload = {
-        title: `${result.location.name ?? 'Объект'} — ${num(array.power_kw, 2)} кВт`,
+        title: hasArray
+          ? `${result.location.name ?? 'Объект'} — ${num(array.power_kw, 2)} кВт`
+          : `${result.location.name ?? 'Объект'} — резерв ${num(backupHours ?? 0, 1)} ч`,
         input_data: {
           loadMode: state.loadMode,
           presetSlug: state.presetSlug,
@@ -73,6 +82,8 @@ export function StepResult({ result }: { result: CalculationResult }) {
           systemType: state.systemType,
           chemistry: state.chemistry,
           autonomyDays: state.autonomyDays,
+          backupHours: state.backupHours,
+          essentialLoadW: state.essentialLoadW,
           tariff: state.tariff,
           panelCountOverride: state.panelCountOverride,
         },
@@ -104,33 +115,71 @@ export function StepResult({ result }: { result: CalculationResult }) {
 
           <div className="mt-5 flex items-baseline gap-3">
             <Live
-              value={array.power_kw}
-              digits={2}
+              value={hasArray ? array.power_kw : (backupHours ?? 0)}
+              digits={hasArray ? 2 : 1}
               duration={900}
               className="type-figure text-green-700"
             />
-            <span className="type-lede text-graphite-600">кВт</span>
+            <span className="type-lede text-graphite-600">
+              {hasArray ? 'кВт' : 'ч резерва'}
+            </span>
           </div>
 
-          <p className="type-body mt-6 max-w-[44ch] text-graphite-700">
-            {array.panel_count} {panelsWord(array.panel_count)} по {array.panel_power_w} Вт на{' '}
-            {num(array.area_m2, 1)} м² кровли. За год такая станция даёт{' '}
-            {num(generation.annual_kwh)} кВт·ч — это {percent(generation.coverage_percent)} вашего
-            годового расхода.
-          </p>
+          {hasArray ? (
+            <p className="type-body mt-6 max-w-[44ch] text-graphite-700">
+              {array.panel_count} {panelsWord(array.panel_count)} по {array.panel_power_w} Вт на{' '}
+              {num(array.area_m2, 1)} м² кровли. За год такая станция даёт{' '}
+              {num(generation.annual_kwh)} кВт·ч — это {percent(generation.coverage_percent)} вашего
+              годового расхода.
+            </p>
+          ) : (
+            <p className="type-body mt-6 max-w-[44ch] text-graphite-700">
+              {battery.module_count ? `${battery.module_count} АКБ` : 'Аккумуляторы'} на{' '}
+              {num(battery.nominal_kwh, 1)} кВт·ч и инвертор {num(inverter.power_kw, 1)} кВт. Когда
+              отключат свет, приборы на {num(battery.essential_load_w ?? 0, 0)} Вт проработают
+              около {num(backupHours ?? 0, 1)} ч, а заряжаются аккумуляторы от сети.
+            </p>
+          )}
 
           <div className="mt-6 flex flex-wrap gap-2">
-            <Tag tone="green">{system.label} система</Tag>
+            <Tag tone="green">{hasArray ? `${system.label} система` : system.label}</Tag>
             {result.location.name && <Tag>{result.location.name}</Tag>}
-            <Tag>
-              {num(tilt.used_tilt, 0)}° · потери {percent(tilt.loss_percent, 1)}
-            </Tag>
+            {hasArray && (
+              <Tag>
+                {num(tilt.used_tilt, 0)}° · потери {percent(tilt.loss_percent, 1)}
+              </Tag>
+            )}
           </div>
         </div>
 
         {/* Спутники стоят рядом с главным числом, а не под всем блоком:
             крупная величина и её расшифровка должны читаться одним взглядом. */}
         <div className="col-span-12 lg:col-span-6 lg:col-start-7 lg:mt-16">
+          {!hasArray ? (
+            <dl className="grid grid-cols-2 gap-x-8 gap-y-7 border-t border-[var(--rule)] pt-7 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+              <Headline
+                label="Аккумуляторов"
+                value={<Live value={battery.module_count ?? 0} duration={700} />}
+                unit={battery.module_name ?? `${battery.system_voltage} В`}
+              />
+              <Headline
+                label="Накопитель"
+                value={<Live value={battery.nominal_kwh} digits={1} duration={900} />}
+                unit="кВт·ч номинал"
+              />
+              <Headline
+                label="Резерв"
+                value={<Live value={backupHours ?? 0} digits={1} duration={900} />}
+                unit={`ч при ${num(battery.essential_load_w ?? 0, 0)} Вт`}
+                accent
+              />
+              <Headline
+                label="Инвертор"
+                value={<Live value={inverter.power_kw} digits={2} duration={900} />}
+                unit="кВт"
+              />
+            </dl>
+          ) : (
           <dl className="grid grid-cols-2 gap-x-8 gap-y-7 border-t border-[var(--rule)] pt-7 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
             <Headline
               label="Модулей"
@@ -164,6 +213,7 @@ export function StepResult({ result }: { result: CalculationResult }) {
               unit={battery.required ? 'кВт·ч номинал' : 'кВт'}
             />
           </dl>
+          )}
         </div>
       </section>
 
@@ -179,8 +229,10 @@ export function StepResult({ result }: { result: CalculationResult }) {
 
       {/* ---------------------------------------------------------- как вышло */}
       <section className="grid-12 gap-y-10">
-        <div className="col-span-12 lg:col-span-4">
-          <h3 className="type-subtitle">Как получилась эта мощность</h3>
+        <div className={cn('col-span-12', hasArray ? 'lg:col-span-4' : 'lg:col-span-6')}>
+          <h3 className="type-subtitle">
+            {hasArray ? 'Как получилась эта мощность' : 'Как получился резерв'}
+          </h3>
           <ol className="mt-5">
             {chain.map((link, index) => (
               <li
@@ -218,6 +270,7 @@ export function StepResult({ result }: { result: CalculationResult }) {
           </ol>
         </div>
 
+        {hasArray && (
         <div className="col-span-12 lg:col-span-8">
           <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
             <h3 className="type-subtitle">Энергия по месяцам</h3>
@@ -234,6 +287,7 @@ export function StepResult({ result }: { result: CalculationResult }) {
             />
           </div>
         </div>
+        )}
       </section>
 
       {/* ---------------------------------------------------------- состав */}
@@ -241,15 +295,21 @@ export function StepResult({ result }: { result: CalculationResult }) {
         <div className="col-span-12 lg:col-span-6">
           <h3 className="type-subtitle">Состав системы</h3>
           <dl className="mt-4">
-            <Row
-              term="Солнечные модули"
-              value={`${array.panel_count} × ${array.panel_power_w} Вт`}
-              note={`${num(array.power_kw, 2)} кВт · ${num(array.area_m2, 1)} м²`}
-            />
+            {hasArray && (
+              <Row
+                term="Солнечные модули"
+                value={`${array.panel_count} × ${array.panel_power_w} Вт`}
+                note={`${num(array.power_kw, 2)} кВт · ${num(array.area_m2, 1)} м²`}
+              />
+            )}
             <Row
               term="Инвертор"
               value={`${num(inverter.power_kw, 2)} кВт`}
-              note={`пик ${num(inverter.peak_power_kw, 1)} кВт · пуск нагрузки ${num(consumption.surge_load_w / 1000, 1)} кВт`}
+              note={
+                hasArray
+                  ? `пик ${num(inverter.peak_power_kw, 1)} кВт · пуск нагрузки ${num(consumption.surge_load_w / 1000, 1)} кВт`
+                  : `пик ${num(inverter.peak_power_kw, 1)} кВт · заряжает аккумуляторы от сети`
+              }
             />
             {battery.required ? (
               <>
@@ -262,27 +322,31 @@ export function StepResult({ result }: { result: CalculationResult }) {
                   <Row
                     term="Батарейный блок"
                     value={`${battery.module_count} × ${battery.module_name}`}
-                    note={`глубина разряда ${num(battery.dod * 100, 0)} %, автономия ${num(battery.autonomy_days, 0)} сут`}
+                    note={`глубина разряда ${num(battery.dod * 100, 0)} %, ${reserveNote}`}
                   />
                 )}
               </>
             ) : (
               <Row term="Накопитель" value="не требуется" note="сетевая система" />
             )}
-            <Row
-              term="Площадь под модули"
-              value={`${num(array.area_m2, 1)} м²`}
-              note={`со скатными проходами и отступами — около ${num(array.area_m2 * 1.2)} м²`}
-            />
-            <Row
-              term="Условия расчёта"
-              value={`PR ${num(system.performance_ratio, 2)}`}
-              note={
-                system.sizing_strategy === 'worst_month'
-                  ? `по худшему месяцу (${MONTHS_FULL[(system.design_month ?? 12) - 1]})`
-                  : 'по среднегодовому приходу'
-              }
-            />
+            {hasArray && (
+              <>
+                <Row
+                  term="Площадь под модули"
+                  value={`${num(array.area_m2, 1)} м²`}
+                  note={`со скатными проходами и отступами — около ${num(array.area_m2 * 1.2)} м²`}
+                />
+                <Row
+                  term="Условия расчёта"
+                  value={`PR ${num(system.performance_ratio, 2)}`}
+                  note={
+                    system.sizing_strategy === 'worst_month'
+                      ? `по худшему месяцу (${MONTHS_FULL[(system.design_month ?? 12) - 1]})`
+                      : 'по среднегодовому приходу'
+                  }
+                />
+              </>
+            )}
           </dl>
         </div>
 
@@ -294,6 +358,15 @@ export function StepResult({ result }: { result: CalculationResult }) {
               value={moneyShort(budget.total)}
               unit="под ключ"
             />
+            {!hasArray && (
+              <Headline
+                label="Экономия"
+                value="—"
+                unit="заряд от сети: резерв, а не экономия"
+              />
+            )}
+            {hasArray && (
+            <>
             <Headline
               label="Экономия"
               value={moneyShort(economics.annual_savings_rub)}
@@ -312,18 +385,21 @@ export function StepResult({ result }: { result: CalculationResult }) {
               value={economics.lcoe_rub_kwh !== null ? num(economics.lcoe_rub_kwh, 2) : '—'}
               unit="₽ за кВт·ч"
             />
+            </>
+            )}
           </dl>
 
           <dl className="mt-8">
-            <Row term="Солнечные панели" value={money(budget.panels)} />
+            {budget.panels > 0 && <Row term="Солнечные панели" value={money(budget.panels)} />}
             <Row term="Инвертор" value={money(budget.inverter)} />
             {battery.required && <Row term="Аккумуляторы" value={money(budget.batteries)} />}
-            <Row term="Крепления" value={money(budget.mounting)} />
+            {budget.mounting > 0 && <Row term="Крепления" value={money(budget.mounting)} />}
             <Row term="Кабель и защита" value={money(budget.wiring)} />
             <Row term="Монтаж" value={money(budget.installation)} />
             <Row term="Итого" value={money(budget.total)} accent />
           </dl>
 
+          {hasArray && (
           <p className="type-small mt-4 text-graphite-500">
             Экономия считается только по той энергии, которая замещает покупку из сети —{' '}
             {num(economics.self_consumed_kwh)} кВт·ч в год. Излишек{' '}
@@ -331,15 +407,18 @@ export function StepResult({ result }: { result: CalculationResult }) {
             компания его, как правило, не выкупает. За {economics.lifetime_years} лет с учётом
             деградации модулей — {moneyShort(economics.lifetime_savings_rub)}.
           </p>
+          )}
         </div>
       </section>
 
       {/* --------------------------------------------------------- действия */}
       <section className="flex flex-wrap items-center gap-3 border-t border-[var(--rule)] pt-7 no-print">
-        <Button variant="quiet" size="md" onClick={() => state.goTo(STEP_ROOF)}>
-          <Grid3x3 size={16} />
-          {state.roofLayout ? 'Изменить раскладку' : 'Разложить на крыше'}
-        </Button>
+        {hasArray && (
+          <Button variant="quiet" size="md" onClick={() => state.goTo(STEP_ROOF)}>
+            <Grid3x3 size={16} />
+            {state.roofLayout ? 'Изменить раскладку' : 'Разложить на крыше'}
+          </Button>
+        )}
         <Button variant="quiet" size="md" onClick={handleSave} disabled={saving === 'saving'}>
           {saving === 'saved' ? <Check size={16} /> : <Save size={16} />}
           {saving === 'saved' ? 'Проект сохранён' : user ? 'Сохранить проект' : 'Войти и сохранить'}

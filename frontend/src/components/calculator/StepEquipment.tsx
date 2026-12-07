@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Note, Spinner, Tag } from '@/components/ui/Primitives';
 import { SHOP_NAME } from '@/lib/shop';
 import { money, num, panelsWord, percent, piecesWord } from '@/lib/format';
+import { reserveReason } from '@/lib/reserve';
 import type { Configuration } from '@/lib/types';
 import { useCalculator } from '@/store/calculator';
 import type { ComponentKind } from '@/store/calculator';
@@ -110,19 +111,25 @@ function Headline({ configuration, busy }: { configuration: Configuration; busy:
 
         <div className="mt-6 flex items-baseline gap-3">
           <Live
-            value={metrics.array_power_kw}
-            digits={2}
+            value={metrics.panel_count > 0 ? metrics.array_power_kw : (metrics.backup_hours ?? 0)}
+            digits={metrics.panel_count > 0 ? 2 : 1}
             duration={800}
             className="type-figure text-green-700"
           />
-          <span className="type-lede text-graphite-600">кВт</span>
+          <span className="type-lede text-graphite-600">
+            {metrics.panel_count > 0 ? 'кВт' : 'ч резерва'}
+          </span>
         </div>
 
         <div className="mt-5 flex flex-wrap gap-2">
-          <Tag tone="green">{metrics.system_label} система</Tag>
-          <Tag tone="cyan">
-            {metrics.panel_count} {panelsWord(metrics.panel_count)}
+          <Tag tone="green">
+            {metrics.panel_count > 0 ? `${metrics.system_label} система` : metrics.system_label}
           </Tag>
+          {metrics.panel_count > 0 && (
+            <Tag tone="cyan">
+              {metrics.panel_count} {panelsWord(metrics.panel_count)}
+            </Tag>
+          )}
           {selection.batteries && (
             <Tag>{num(selection.batteries.total_nominal_kwh, 1)} кВт·ч накопителя</Tag>
           )}
@@ -257,7 +264,7 @@ function Parts({
             quantityUnit={piecesWord(selection.batteries.quantity)}
             headline={num(selection.batteries.total_nominal_kwh, 1)}
             headlineUnit="кВт·ч номинала"
-            reason={`Глубина разряда ${percent(selection.batteries.dod * 100)} — до нагрузки доходит ${num(selection.batteries.energy_to_load_kwh, 1)} кВт·ч, этого хватает на ${num(metrics.autonomy_days, 0)} сут без солнца.`}
+            reason={`Глубина разряда ${percent(selection.batteries.dod * 100)} — до нагрузки доходит ${num(selection.batteries.energy_to_load_kwh, 1)} кВт·ч, этого хватает на ${reserveReason(metrics)}.`}
             specs={batterySpecs(selection)}
             totalPrice={selection.batteries.total_price}
             unitPrice={selection.batteries.price}

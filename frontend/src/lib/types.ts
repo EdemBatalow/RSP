@@ -1,6 +1,8 @@
 /** Типы ответов API. Повторяют схемы Pydantic на бэкенде. */
 
-export type SystemType = 'off_grid' | 'hybrid' | 'on_grid';
+export type SystemType = 'off_grid' | 'hybrid' | 'on_grid' | 'backup';
+/** Как считается накопитель: сутки расхода, часы отключения сети или не нужен. */
+export type BatterySizing = 'days' | 'hours' | 'none';
 export type Chemistry = 'AGM' | 'GEL' | 'LiFePO4';
 
 export interface DeviceInput {
@@ -10,6 +12,8 @@ export interface DeviceInput {
   hours_per_day: number;
   quantity: number;
   surge_factor: number;
+  /** Прибор должен работать от аккумуляторов при отключении сети. */
+  essential?: boolean;
 }
 
 export interface Region {
@@ -52,6 +56,8 @@ export interface CalculationRequest {
   /** Расход по месяцам, кВт·ч: ровно 12 значений, январь → декабрь. */
   monthly_consumption_kwh?: number[] | null;
   autonomy_days: number;
+  backup_hours: number;
+  essential_load_w: number;
   system_type: SystemType;
   battery_chemistry: Chemistry;
   region_slug?: string | null;
@@ -132,6 +138,13 @@ export interface CalculationResult {
     dod: number;
     round_trip_efficiency: number;
     autonomy_days: number;
+    sizing?: BatterySizing;
+    backup_hours?: number | null;
+    backup_hours_actual?: number | null;
+    essential_load_w?: number | null;
+    required_usable_kwh?: number;
+    capped?: boolean;
+    max_modules?: number | null;
     module_count: number | null;
     module_name: string | null;
     module_nominal_kwh: number | null;
@@ -410,6 +423,9 @@ export interface ConfigurationMetrics {
   worst_month_coverage_percent: number;
   battery_nominal_kwh: number;
   autonomy_days: number;
+  battery_sizing?: BatterySizing;
+  backup_hours?: number | null;
+  module_count?: number | null;
   inverter_power_kw: number;
   system_type: SystemType;
   system_label: string;

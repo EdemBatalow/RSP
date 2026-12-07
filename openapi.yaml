@@ -1291,13 +1291,30 @@ components:
           maximum: 7.0
           minimum: 0.5
           title: Autonomy Days
+          description: Запас автономного дома без сети, сутки расхода
           default: 2.0
+        backup_hours:
+          type: number
+          maximum: 72.0
+          minimum: 1.0
+          title: Backup Hours
+          description: 'Гибридная система и резервное питание: сколько часов важные приборы работают от аккумуляторов при
+            отключении сети'
+          default: 6.0
+        essential_load_w:
+          type: number
+          maximum: 20000.0
+          minimum: 50.0
+          title: Essential Load W
+          description: Средняя мощность важных приборов на время отключения сети, Вт
+          default: 500.0
         system_type:
           type: string
           enum:
           - off_grid
           - hybrid
           - on_grid
+          - backup
           title: System Type
           default: hybrid
         battery_chemistry:
@@ -1479,6 +1496,26 @@ components:
         autonomy_days:
           type: number
           title: Autonomy Days
+        battery_sizing:
+          type: string
+          title: Battery Sizing
+          default: none
+        backup_hours:
+          anyOf:
+          - type: number
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Backup Hours
+        module_count:
+          anyOf:
+          - type: integer
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Module Count
         inverter_power_kw:
           type: number
           title: Inverter Power Kw
@@ -1794,9 +1831,9 @@ components:
         pv_power_kw:
           type: number
           maximum: 1000.0
-          exclusiveMinimum: true
-          title: Pv Power Kw
           minimum: 0.0
+          title: Pv Power Kw
+          description: 0 — комплект без панелей
         battery_usable_kwh:
           type: number
           maximum: 5000.0
@@ -1822,6 +1859,7 @@ components:
           - hybrid
           - off_grid
           - on_grid
+          - backup
           title: System Type
           default: hybrid
         system_voltage:
@@ -3481,6 +3519,54 @@ components:
         autonomy_days:
           type: number
           title: Autonomy Days
+        sizing:
+          type: string
+          enum:
+          - days
+          - hours
+          - none
+          title: Sizing
+          default: none
+        backup_hours:
+          anyOf:
+          - type: number
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Backup Hours
+        backup_hours_actual:
+          anyOf:
+          - type: number
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Backup Hours Actual
+        essential_load_w:
+          anyOf:
+          - type: number
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Essential Load W
+        required_usable_kwh:
+          type: number
+          title: Required Usable Kwh
+          default: 0.0
+        capped:
+          type: boolean
+          title: Capped
+          default: false
+        max_modules:
+          anyOf:
+          - type: integer
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Max Modules
         module_count:
           anyOf:
           - type: integer

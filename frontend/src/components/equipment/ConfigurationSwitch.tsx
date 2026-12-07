@@ -53,8 +53,42 @@ const COLUMNS: Column[] = [
     label: 'Накопитель',
     value: (item) =>
       item.metrics.battery_nominal_kwh > 0
-        ? `${num(item.metrics.battery_nominal_kwh, 1)} кВт·ч`
+        ? `${num(item.metrics.battery_nominal_kwh, 1)} кВт·ч` +
+          (item.metrics.battery_sizing === 'hours' && item.metrics.backup_hours != null
+            ? ` · ${num(item.metrics.backup_hours, 1)} ч`
+            : '')
         : 'нет',
+  },
+  {
+    key: 'price',
+    label: 'Комплект',
+    value: (item) => moneyShort(item.metrics.total_price),
+    accent: true,
+  },
+];
+
+/** Резервное питание без панелей: сравниваются часы резерва, блок и цена. */
+const BACKUP_COLUMNS: Column[] = [
+  {
+    key: 'power',
+    label: 'Резерв',
+    value: (item) => `${num(item.metrics.backup_hours ?? 0, 1)} ч`,
+    accent: true,
+  },
+  {
+    key: 'modules',
+    label: 'Аккумуляторов',
+    value: (item) => String(item.metrics.module_count ?? '—'),
+  },
+  {
+    key: 'battery',
+    label: 'Накопитель',
+    value: (item) => `${num(item.metrics.battery_nominal_kwh, 1)} кВт·ч`,
+  },
+  {
+    key: 'inverter',
+    label: 'Инвертор',
+    value: (item) => `${num(item.metrics.inverter_power_kw, 1)} кВт`,
   },
   {
     key: 'price',
@@ -77,6 +111,7 @@ export function ConfigurationSwitch({
 }) {
   const reduced = useReducedMotion();
   if (configurations.length <= 1) return null;
+  const columns = configurations[0].metrics.panel_count === 0 ? BACKUP_COLUMNS : COLUMNS;
 
   return (
     <section>
@@ -91,10 +126,10 @@ export function ConfigurationSwitch({
       <div className="mt-4 hidden md:block">
         <div
           className="grid gap-x-4 border-b border-[var(--rule)] pb-2"
-          style={{ gridTemplateColumns: `minmax(0,1.6fr) repeat(${COLUMNS.length}, minmax(0,1fr))` }}
+          style={{ gridTemplateColumns: `minmax(0,1.6fr) repeat(${columns.length}, minmax(0,1fr))` }}
         >
           <span className="type-index text-graphite-400">Конфигурация</span>
-          {COLUMNS.map((column) => (
+          {columns.map((column) => (
             <span key={column.key} className="type-index text-right text-graphite-400">
               {column.label}
             </span>
@@ -116,7 +151,7 @@ export function ConfigurationSwitch({
                 busy && 'opacity-60',
               )}
               style={{
-                gridTemplateColumns: `minmax(0,1.6fr) repeat(${COLUMNS.length}, minmax(0,1fr))`,
+                gridTemplateColumns: `minmax(0,1.6fr) repeat(${columns.length}, minmax(0,1fr))`,
               }}
             >
               {active && (
@@ -148,7 +183,7 @@ export function ConfigurationSwitch({
                 </span>
               </span>
 
-              {COLUMNS.map((column) => (
+              {columns.map((column) => (
                 <span
                   key={column.key}
                   className={cn(
@@ -197,7 +232,7 @@ export function ConfigurationSwitch({
                 <p className="type-small mt-1.5 leading-snug text-graphite-600">{item.summary}</p>
 
                 <dl className="mt-3 grid grid-cols-3 gap-x-4 gap-y-3 border-t border-[var(--rule)] pt-3">
-                  {COLUMNS.map((column) => (
+                  {columns.map((column) => (
                     <div key={column.key}>
                       <dt className="type-index text-graphite-500">{column.label}</dt>
                       <dd

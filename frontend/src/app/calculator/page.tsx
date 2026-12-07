@@ -1,7 +1,7 @@
 'use client';
 
 import { RotateCcw } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Assembly } from '@/components/calculator/Assembly';
 import { DockSpacer, ProjectDock } from '@/components/calculator/ProjectDock';
@@ -23,6 +23,7 @@ import {
   STEP_PROJECT,
   STEP_RESULT,
   STEP_ROOF,
+  STEP_SUN,
   STEP_SYSTEM,
   useCalculator,
 } from '@/store/calculator';
@@ -84,13 +85,31 @@ export default function CalculatorPage() {
     void loadConfigurations(true);
   }, [goTo, runCalculation, loadConfigurations]);
 
+  // У резервного питания нет панелей: шаги «Солнце» и «Крыша» пропускаются.
+  const hasArray = state.hasArray();
+  const skipped = useMemo(() => (hasArray ? [] : [STEP_SUN, STEP_ROOF]), [hasArray]);
+
   const handleNext = useCallback(() => {
     if (step === STEP_SYSTEM) {
       void calculate();
       return;
     }
-    navigate(Math.min(STEP_PROJECT, step + 1));
-  }, [step, calculate, navigate]);
+    let next = Math.min(STEP_PROJECT, step + 1);
+    while (skipped.includes(next)) next += 1;
+    navigate(next);
+  }, [step, calculate, navigate, skipped]);
+
+  const handleBack = useCallback(() => {
+    let previous = Math.max(STEP_LOAD, step - 1);
+    while (skipped.includes(previous)) previous -= 1;
+    navigate(previous);
+  }, [step, navigate, skipped]);
+
+  // Система без панелей, а открыт шаг про солнце или крышу — например, после
+  // восстановления сохранённого сеанса. Переводим на шаг «Система».
+  useEffect(() => {
+    if (skipped.includes(step)) goTo(STEP_SYSTEM);
+  }, [skipped, step, goTo]);
 
   if (!hydrated) {
     return (
@@ -129,6 +148,7 @@ export default function CalculatorPage() {
             maxStep={state.maxStep}
             hasResult={Boolean(state.result)}
             onSelect={navigate}
+            skipped={skipped}
           />
         </div>
 
@@ -188,7 +208,7 @@ export default function CalculatorPage() {
       {!assembling && (
         <ProjectDock
           onNext={handleNext}
-          onBack={() => navigate(Math.max(STEP_LOAD, step - 1))}
+          onBack={handleBack}
           onOffer={() => setOfferOpen(true)}
           busy={state.loading}
         />

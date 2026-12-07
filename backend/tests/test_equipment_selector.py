@@ -19,7 +19,7 @@ from app.data.catalog import BATTERIES, INVERTERS, PANELS, panel_efficiency
 from app.db.session import Base
 from app.models import Battery, Inverter, SolarPanel
 from app.repositories.equipment import SqlAlchemyEquipmentRepository
-from app.services.calculations import CalculationInput
+from app.services.calculations import CalculationInput, run_calculation
 from app.services.configurations import MAX_CONFIGURATIONS, build_configurations
 from app.services.equipment_selector import (
     _bank_efficiency,
@@ -57,13 +57,13 @@ def db() -> Iterator[SqlAlchemyEquipmentRepository]:
 
 @pytest.mark.parametrize("required_usable", [5.0, 16.0, 60.0])
 def test_bank_delivers_required_usable_energy(db: SqlAlchemyEquipmentRepository, required_usable: float) -> None:
-    """Подобранный блок обязан покрывать запас автономности, а не номинал."""
+    """Блок автономного дома обязан покрывать запас автономности, а не номинал."""
     result = select_equipment(
         db,
         pv_power_w=5000,
         battery_usable_kwh=required_usable,
         inverter_power_w=5000,
-        system_type="hybrid",
+        system_type="off_grid",
         system_voltage=48,
         chemistry="AGM",
     )
@@ -80,7 +80,7 @@ def test_substituted_chemistry_is_resized_and_reported(db: SqlAlchemyEquipmentRe
         pv_power_w=9900,
         battery_usable_kwh=required,
         inverter_power_w=7810,
-        system_type="hybrid",
+        system_type="off_grid",
         system_voltage=48,
         chemistry="LiFePO4",
     )
@@ -93,6 +93,53 @@ def test_substituted_chemistry_is_resized_and_reported(db: SqlAlchemyEquipmentRe
     # Свинцовый блок отдаёт половину номинала, поэтому номинал заметно выше запаса.
     assert batteries["total_nominal_kwh"] > required * 2
     assert batteries["energy_to_load_kwh"] >= required
+
+
+@pytest.mark.parametrize("system_type", ["hybrid", "backup"])
+@pytest.mark.parametrize("voltage", [12, 24, 48])
+def test_backup_bank_has_at_most_four_batteries(
+    db: SqlAlchemyEquipmentRepository, system_type: str, voltage: int
+) -> None:
+    """Резерв на часы отключения собирается как в магазине: 1–4 аккумулятора."""
+    for required in (1.0, 3.0, 60.0):
+        result = select_equipment(
+            db,
+            pv_power_w=0 if system_type == "backup" else 3000,
+            battery_usable_kwh=required,
+            inverter_power_w=1000,
+            system_type=system_type,
+            system_voltage=voltage,
+            chemistry="AGM",
+        )
+        batteries = result["batteries"]
+        assert batteries is not None
+        assert 1 <= batteries["quantity"] <= 4
+        assert batteries["series"] * batteries["voltage"] == result["system_voltage"]
+
+
+def test_backup_bank_covers_moderate_need_with_bigger_modules(db: SqlAlchemyEquipmentRepository) -> None:
+    """3 кВт·ч на 48 В не собрать из четырёх АКБ по 100 А·ч — берутся по 200 А·ч."""
+    result = select_equipment(
+        db, pv_power_w=4000, battery_usable_kwh=3.0, inverter_power_w=5000,
+        system_type="hybrid", system_voltage=48, chemistry="AGM",
+    )
+    batteries = result["batteries"]
+    assert batteries is not None
+    assert batteries["quantity"] == 4
+    assert batteries["capacity_ah"] >= 200
+    assert batteries["energy_to_load_kwh"] >= 3.0
+
+
+def test_backup_kit_has_no_panels(db: SqlAlchemyEquipmentRepository) -> None:
+    result = select_equipment(
+        db, pv_power_w=0, battery_usable_kwh=3.0, inverter_power_w=1000,
+        system_type="backup", system_voltage=12, chemistry="AGM",
+    )
+    assert result["panels"] is None
+    assert "panels" not in result["missing"]
+    assert result["inverter"] is not None
+    assert result["inverter"]["type"] in {"off_grid", "hybrid"}
+    assert result["batteries"] is not None
 
 
 def test_battery_topology_matches_bus_voltage(db: SqlAlchemyEquipmentRepository) -> None:
@@ -297,3 +344,54 @@ def test_off_grid_has_no_winter_variant(db) -> None:
     """Автономная станция уже считается по худшему месяцу — дублировать нечего."""
     configs = build_configurations(db, _config_input(db, system_type="off_grid"))
     assert all(item["key"] != "winter" for item in configs)
+
+
+def test_hybrid_configurations_never_exceed_four_batteries(db) -> None:
+    configs = build_configurations(db, _config_input(db), roof_capacity_panels=20)
+    for item in configs:
+        batteries = item["selection"]["batteries"]
+        if batteries:
+            assert batteries["quantity"] <= 4, item["key"]
+            assert item["metrics"]["battery_sizing"] == "hours"
+            assert item["metrics"]["backup_hours"] is not None
+
+
+def test_backup_power_configurations_have_no_panels(db) -> None:
+    from app.services.equipment_selector import get_battery_modules
+
+    configs = build_configurations(
+        db,
+        _config_input(
+            db, system_type="backup", backup_hours=6, essential_load_w=500,
+            battery_modules=get_battery_modules(db, "AGM"),
+        ),
+        roof_capacity_panels=20,
+    )
+    keys = [item["key"] for item in configs]
+    assert keys[0] == "recommended"
+    assert not {"no_battery", "roof_max", "winter"} & set(keys)
+    for item in configs:
+        assert item["selection"]["panels"] is None
+        assert "panels" not in item["selection"]["missing"]
+        assert item["metrics"]["panel_count"] == 0
+        assert item["selection"]["batteries"]["quantity"] <= 4
+        checks = {check["key"] for check in item["compatibility"]}
+        assert "backup_hours" in checks and "array" not in checks
+
+
+def test_configuration_uses_the_same_bank_as_the_calculation(db) -> None:
+    """Блок в комплекте совпадает с блоком в расчёте — без округления в другую сторону."""
+    from app.services.equipment_selector import get_battery_modules
+
+    for system_type in ("hybrid", "backup"):
+        for essential in (300, 500, 800):
+            base_input = _config_input(
+                db, system_type=system_type, backup_hours=6, essential_load_w=essential,
+                battery_modules=get_battery_modules(db, "AGM"),
+            )
+            config = build_configurations(db, base_input)[0]
+            battery = run_calculation(base_input)["battery"]
+            bank = config["selection"]["batteries"]
+            assert bank["quantity"] == battery["module_count"], (system_type, essential)
+            assert bank["name"] == battery["module_name"], (system_type, essential)
+            assert config["metrics"]["backup_hours"] == battery["backup_hours_actual"]
