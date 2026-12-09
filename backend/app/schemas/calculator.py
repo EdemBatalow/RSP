@@ -4,11 +4,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.schemas.base import RequestModel
+
 SystemType = Literal["off_grid", "hybrid", "on_grid", "backup"]
 Chemistry = Literal["AGM", "GEL", "LiFePO4"]
 
 
-class DeviceIn(BaseModel):
+class DeviceIn(RequestModel):
     name: str = Field(min_length=1, max_length=120)
     power_w: float = Field(gt=0, le=30_000, description="Потребляемая мощность, Вт")
     hours_per_day: float = Field(gt=0, le=24, description="Часов работы в сутки")
@@ -16,14 +18,14 @@ class DeviceIn(BaseModel):
     surge_factor: float = Field(default=1.0, ge=1.0, le=10.0, description="Кратность пускового тока")
 
 
-class RoofIn(BaseModel):
+class RoofIn(RequestModel):
     azimuth: float = Field(
         default=0.0, ge=-180, le=180, description="0 — юг, отрицательные — восток, положительные — запад"
     )
     tilt: float | None = Field(default=None, ge=0, le=90, description="null — использовать оптимальный")
 
 
-class CalculationRequest(BaseModel):
+class CalculationRequest(RequestModel):
     devices: list[DeviceIn] | None = None
     manual_daily_kwh: float | None = Field(default=None, gt=0, le=1000)
     monthly_consumption_kwh: list[float] | None = Field(
@@ -46,18 +48,18 @@ class CalculationRequest(BaseModel):
     system_type: SystemType = "hybrid"
     battery_chemistry: Chemistry = "AGM"
 
-    region_slug: str | None = None
+    region_slug: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[a-z0-9_-]+$")
     latitude: float | None = Field(default=None, ge=-85, le=85)
     longitude: float | None = Field(default=None, ge=-180, le=180)
 
     roof: RoofIn = Field(default_factory=RoofIn)
 
-    panel_id: int | None = Field(default=None, description="Модель панели из справочника")
+    panel_id: int | None = Field(default=None, ge=1, description="Модель панели из справочника")
     inverter_id: int | None = Field(
-        default=None, description="Модель инвертора из справочника; null — подобрать автоматически"
+        default=None, ge=1, description="Модель инвертора из справочника; null — подобрать автоматически"
     )
     battery_id: int | None = Field(
-        default=None, description="Модель аккумулятора из справочника; null — подобрать автоматически"
+        default=None, ge=1, description="Модель аккумулятора из справочника; null — подобрать автоматически"
     )
     battery_count: int | None = Field(
         default=None, ge=1, le=4,
@@ -90,10 +92,10 @@ class CalculationRequest(BaseModel):
         return self
 
 
-class TiltRequest(BaseModel):
+class TiltRequest(RequestModel):
     latitude: float | None = Field(default=None, ge=-85, le=85)
     longitude: float | None = Field(default=None, ge=-180, le=180)
-    region_slug: str | None = None
+    region_slug: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"^[a-z0-9_-]+$")
     tilt: float | None = Field(default=None, ge=0, le=90)
     azimuth: float = Field(default=0.0, ge=-180, le=180)
     use_remote_insolation: bool | None = None

@@ -17,12 +17,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+          headers:
+            X-Request-ID: &id001
+              $ref: '#/components/headers/X-Request-ID'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           description: База данных недоступна
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthResponse'
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID: *id001
   /api/v1/health:
     get:
       tags:
@@ -36,12 +49,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
+          headers:
+            X-Request-ID: *id001
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '503':
           description: База данных недоступна
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthResponse'
+                $ref: '#/components/schemas/Error'
+          headers:
+            X-Request-ID: *id001
   /api/v1/calculate:
     post:
       tags:
@@ -61,12 +86,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CalculationResponse'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Ресурс не найден: NOT_FOUND'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/calculate/tilt:
     post:
       tags:
@@ -86,12 +131,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TiltResponse'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Ресурс не найден: NOT_FOUND'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/equipment/panels:
     get:
       tags:
@@ -128,12 +193,24 @@ paths:
                 items:
                   $ref: '#/components/schemas/SolarPanelOut'
                 title: Response List Panels Api V1 Equipment Panels Get
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/equipment/inverters:
     get:
       tags:
@@ -182,12 +259,24 @@ paths:
                 items:
                   $ref: '#/components/schemas/app__schemas__equipment__InverterOut'
                 title: Response List Inverters Api V1 Equipment Inverters Get
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/equipment/batteries:
     get:
       tags:
@@ -225,12 +314,24 @@ paths:
                 items:
                   $ref: '#/components/schemas/app__schemas__equipment__BatteryOut'
                 title: Response List Batteries Api V1 Equipment Batteries Get
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/equipment/select:
     post:
       tags:
@@ -250,12 +351,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EquipmentSelectResponse'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/equipment/configurations:
     post:
       tags:
@@ -278,12 +391,32 @@ paths:
                   $ref: '#/components/schemas/ConfigurationOut'
                 type: array
                 title: Response Configurations Api V1 Equipment Configurations Post
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Ресурс не найден: NOT_FOUND'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/reference/regions:
     get:
       tags:
@@ -312,12 +445,24 @@ paths:
                 items:
                   $ref: '#/components/schemas/RegionOut'
                 title: Response List Regions Api V1 Reference Regions Get
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/reference/appliances:
     get:
       tags:
@@ -346,12 +491,24 @@ paths:
                 items:
                   $ref: '#/components/schemas/AppliancePresetOut'
                 title: Response List Appliances Api V1 Reference Appliances Get
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/reference/appliance-categories:
     get:
       tags:
@@ -368,6 +525,16 @@ paths:
                   type: string
                 type: array
                 title: Response List Appliance Categories Api V1 Reference Appliance Categories Get
+          headers:
+            X-Request-ID: *id001
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/reference/system-types:
     get:
       tags:
@@ -385,6 +552,16 @@ paths:
                   type: object
                 type: array
                 title: Response List System Types Api V1 Reference System Types Get
+          headers:
+            X-Request-ID: *id001
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/reference/battery-types:
     get:
       tags:
@@ -402,6 +579,16 @@ paths:
                   type: object
                 type: array
                 title: Response List Battery Types Api V1 Reference Battery Types Get
+          headers:
+            X-Request-ID: *id001
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/reference/azimuth-presets:
     get:
       tags:
@@ -418,6 +605,16 @@ paths:
                   type: number
                 type: object
                 title: Response List Azimuth Presets Api V1 Reference Azimuth Presets Get
+          headers:
+            X-Request-ID: *id001
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/reference/insolation:
     get:
       tags:
@@ -461,12 +658,24 @@ paths:
                 type: object
                 additionalProperties: true
                 title: Response Insolation Api V1 Reference Insolation Get
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/projects:
     get:
       tags:
@@ -507,12 +716,32 @@ paths:
                 items:
                   $ref: '#/components/schemas/ProjectSummary'
                 title: Response List Projects Api V1 Projects Get
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     post:
       tags:
       - Проекты
@@ -533,12 +762,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/projects/{project_id}:
     get:
       tags:
@@ -562,12 +811,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     put:
       tags:
       - Проекты
@@ -596,12 +873,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     patch:
       tags:
       - Проекты
@@ -630,12 +935,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     delete:
       tags:
       - Проекты
@@ -654,12 +987,48 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Конфликт с состоянием ресурса: CONFLICT'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/projects/{project_id}/duplicate:
     post:
       tags:
@@ -683,12 +1052,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/offers:
     post:
       tags:
@@ -708,12 +1105,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OfferOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 'Ресурс не найден: NOT_FOUND'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Конфликт с состоянием ресурса: CONFLICT'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security:
       - HTTPBearer: []
   /api/v1/offers/{offer_id}:
@@ -739,12 +1172,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OfferOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/offers/{offer_id}/cancel:
     post:
       tags:
@@ -768,12 +1229,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OfferOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Конфликт с состоянием ресурса: CONFLICT'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/auth/register:
     post:
       tags:
@@ -793,12 +1290,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Token'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 'Конфликт с состоянием ресурса: CONFLICT'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/auth/login:
     post:
       tags:
@@ -818,12 +1335,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Token'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/auth/me:
     get:
       tags:
@@ -837,6 +1366,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserOut'
+          headers:
+            X-Request-ID: *id001
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security:
       - HTTPBearer: []
   /api/v1/admin/panels:
@@ -858,12 +1405,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SolarPanelOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security:
       - HTTPBearer: []
   /api/v1/admin/panels/{panel_id}:
@@ -894,12 +1461,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SolarPanelOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     delete:
       tags:
       - Админка
@@ -917,12 +1512,40 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/admin/inverters:
     post:
       tags:
@@ -942,12 +1565,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/app__schemas__equipment__InverterOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security:
       - HTTPBearer: []
   /api/v1/admin/inverters/{inverter_id}:
@@ -978,12 +1621,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/app__schemas__equipment__InverterOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     delete:
       tags:
       - Админка
@@ -1001,12 +1672,40 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/admin/batteries:
     post:
       tags:
@@ -1026,12 +1725,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/app__schemas__equipment__BatteryOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security:
       - HTTPBearer: []
   /api/v1/admin/batteries/{battery_id}:
@@ -1062,12 +1781,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/app__schemas__equipment__BatteryOut'
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
     delete:
       tags:
       - Админка
@@ -1085,12 +1832,40 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '422':
-          description: Ошибка валидации входных данных
+          headers:
+            X-Request-ID: *id001
+        '400':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/Error'
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          headers:
+            X-Request-ID: *id001
+          description: 'Ресурс не найден: NOT_FOUND'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/admin/stats:
     get:
       tags:
@@ -1107,6 +1882,24 @@ paths:
                   type: integer
                 type: object
                 title: Response Stats Api V1 Admin Stats Get
+          headers:
+            X-Request-ID: *id001
+        '401':
+          headers:
+            X-Request-ID: *id001
+          description: 'Нет действительного токена: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          headers:
+            X-Request-ID: *id001
+          description: 'Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
       security:
       - HTTPBearer: []
 components:
@@ -1218,11 +2011,13 @@ components:
           title: Cycles
         price:
           type: number
+          maximum: 9999999999.99
           minimum: 0.0
           title: Price
         product_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -1231,6 +2026,7 @@ components:
         image_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -1245,6 +2041,7 @@ components:
           maxLength: 160
           minLength: 1
           title: Slug
+      additionalProperties: false
       type: object
       required:
       - name
@@ -1261,6 +2058,8 @@ components:
         name:
           anyOf:
           - type: string
+            maxLength: 200
+            minLength: 1
           - type: string
             nullable: true
             enum:
@@ -1269,6 +2068,8 @@ components:
         manufacturer:
           anyOf:
           - type: string
+            maxLength: 120
+            minLength: 1
           - type: string
             nullable: true
             enum:
@@ -1322,6 +2123,8 @@ components:
         cycles:
           anyOf:
           - type: integer
+            maximum: 20000.0
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -1330,6 +2133,7 @@ components:
         price:
           anyOf:
           - type: number
+            maximum: 9999999999.99
             minimum: 0.0
           - type: string
             nullable: true
@@ -1339,6 +2143,7 @@ components:
         product_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -1347,6 +2152,7 @@ components:
         image_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -1360,6 +2166,7 @@ components:
             enum:
             - null
           title: Is Active
+      additionalProperties: false
       type: object
       title: BatteryUpdate
     BudgetOut:
@@ -1475,6 +2282,9 @@ components:
         region_slug:
           anyOf:
           - type: string
+            maxLength: 80
+            minLength: 1
+            pattern: ^[a-z0-9_-]+$
           - type: string
             nullable: true
             enum:
@@ -1505,6 +2315,7 @@ components:
         panel_id:
           anyOf:
           - type: integer
+            minimum: 1.0
           - type: string
             nullable: true
             enum:
@@ -1514,6 +2325,7 @@ components:
         inverter_id:
           anyOf:
           - type: integer
+            minimum: 1.0
           - type: string
             nullable: true
             enum:
@@ -1523,6 +2335,7 @@ components:
         battery_id:
           anyOf:
           - type: integer
+            minimum: 1.0
           - type: string
             nullable: true
             enum:
@@ -1569,6 +2382,7 @@ components:
           description: Тариф на электроэнергию, ₽ за кВт·ч
           default: 6.0
           minimum: 0.0
+      additionalProperties: false
       type: object
       title: CalculationRequest
     CalculationResponse:
@@ -1833,6 +2647,7 @@ components:
             enum:
             - null
           title: Battery Id
+      additionalProperties: false
       type: object
       required:
       - calculation
@@ -1946,6 +2761,7 @@ components:
           title: Surge Factor
           description: Кратность пускового тока
           default: 1.0
+      additionalProperties: false
       type: object
       required:
       - name
@@ -2091,6 +2907,7 @@ components:
             enum:
             - null
           title: Battery Count
+      additionalProperties: false
       type: object
       required:
       - pv_power_kw
@@ -2197,15 +3014,6 @@ components:
       - worst_month_coverage_percent
       - specific_yield
       title: GenerationOut
-    HTTPValidationError:
-      properties:
-        detail:
-          items:
-            $ref: '#/components/schemas/ValidationError'
-          type: array
-          title: Detail
-      type: object
-      title: HTTPValidationError
     HealthResponse:
       properties:
         status:
@@ -2282,6 +3090,9 @@ components:
         battery_voltage:
           anyOf:
           - type: integer
+            maximum: 1000.0
+            exclusiveMinimum: true
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -2329,11 +3140,13 @@ components:
           title: Efficiency
         price:
           type: number
+          maximum: 9999999999.99
           minimum: 0.0
           title: Price
         product_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -2342,6 +3155,7 @@ components:
         image_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -2356,6 +3170,7 @@ components:
           maxLength: 160
           minLength: 1
           title: Slug
+      additionalProperties: false
       type: object
       required:
       - name
@@ -2370,6 +3185,8 @@ components:
         name:
           anyOf:
           - type: string
+            maxLength: 200
+            minLength: 1
           - type: string
             nullable: true
             enum:
@@ -2378,6 +3195,8 @@ components:
         manufacturer:
           anyOf:
           - type: string
+            maxLength: 120
+            minLength: 1
           - type: string
             nullable: true
             enum:
@@ -2409,6 +3228,8 @@ components:
         peak_power_w:
           anyOf:
           - type: integer
+            maximum: 300000.0
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -2417,6 +3238,9 @@ components:
         battery_voltage:
           anyOf:
           - type: integer
+            maximum: 1000.0
+            exclusiveMinimum: true
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -2425,6 +3249,8 @@ components:
         mppt_count:
           anyOf:
           - type: integer
+            maximum: 12.0
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -2433,6 +3259,8 @@ components:
         max_pv_power_w:
           anyOf:
           - type: integer
+            maximum: 200000.0
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -2441,6 +3269,8 @@ components:
         charge_current_a:
           anyOf:
           - type: integer
+            maximum: 1000.0
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -2449,6 +3279,8 @@ components:
         efficiency:
           anyOf:
           - type: number
+            maximum: 100.0
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -2457,6 +3289,7 @@ components:
         price:
           anyOf:
           - type: number
+            maximum: 9999999999.99
             minimum: 0.0
           - type: string
             nullable: true
@@ -2466,6 +3299,7 @@ components:
         product_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -2474,6 +3308,7 @@ components:
         image_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -2487,6 +3322,7 @@ components:
             enum:
             - null
           title: Is Active
+      additionalProperties: false
       type: object
       title: InverterUpdate
     LocationOut:
@@ -2547,6 +3383,7 @@ components:
           title: Valid Days
           description: Срок действия, дней
           default: 14
+      additionalProperties: false
       type: object
       required:
       - project_id
@@ -2636,6 +3473,7 @@ components:
             enum:
             - null
           title: Roof Layout
+      additionalProperties: false
       type: object
       title: ProjectCreate
     ProjectOut:
@@ -2735,6 +3573,7 @@ components:
             enum:
             - null
           title: Roof Layout
+      additionalProperties: false
       type: object
       required:
       - title
@@ -2845,6 +3684,7 @@ components:
             enum:
             - null
           title: Roof Layout
+      additionalProperties: false
       type: object
       title: ProjectUpdate
     RegionOut:
@@ -2892,6 +3732,7 @@ components:
             - null
           title: Tilt
           description: null — использовать оптимальный
+      additionalProperties: false
       type: object
       title: RoofIn
     SelectedBatteryOut:
@@ -3217,6 +4058,7 @@ components:
         cell_type:
           anyOf:
           - type: string
+            maxLength: 60
           - type: string
             nullable: true
             enum:
@@ -3234,11 +4076,13 @@ components:
           title: Weight Kg
         price:
           type: number
+          maximum: 9999999999.99
           minimum: 0.0
           title: Price
         product_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -3247,6 +4091,7 @@ components:
         image_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -3261,6 +4106,7 @@ components:
           maxLength: 160
           minLength: 1
           title: Slug
+      additionalProperties: false
       type: object
       required:
       - name
@@ -3365,6 +4211,8 @@ components:
         name:
           anyOf:
           - type: string
+            maxLength: 200
+            minLength: 1
           - type: string
             nullable: true
             enum:
@@ -3373,6 +4221,8 @@ components:
         manufacturer:
           anyOf:
           - type: string
+            maxLength: 120
+            minLength: 1
           - type: string
             nullable: true
             enum:
@@ -3414,6 +4264,7 @@ components:
         cell_type:
           anyOf:
           - type: string
+            maxLength: 60
           - type: string
             nullable: true
             enum:
@@ -3422,6 +4273,8 @@ components:
         weight_kg:
           anyOf:
           - type: number
+            maximum: 200.0
+            minimum: 0.0
           - type: string
             nullable: true
             enum:
@@ -3430,6 +4283,7 @@ components:
         price:
           anyOf:
           - type: number
+            maximum: 9999999999.99
             minimum: 0.0
           - type: string
             nullable: true
@@ -3439,6 +4293,7 @@ components:
         product_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -3447,6 +4302,7 @@ components:
         image_url:
           anyOf:
           - type: string
+            maxLength: 500
           - type: string
             nullable: true
             enum:
@@ -3460,6 +4316,7 @@ components:
             enum:
             - null
           title: Is Active
+      additionalProperties: false
       type: object
       title: SolarPanelUpdate
     SystemOut:
@@ -3564,6 +4421,9 @@ components:
         region_slug:
           anyOf:
           - type: string
+            maxLength: 80
+            minLength: 1
+            pattern: ^[a-z0-9_-]+$
           - type: string
             nullable: true
             enum:
@@ -3593,6 +4453,7 @@ components:
             enum:
             - null
           title: Use Remote Insolation
+      additionalProperties: false
       type: object
       title: TiltRequest
     TiltResponse:
@@ -3689,6 +4550,7 @@ components:
       properties:
         email:
           type: string
+          maxLength: 320
           format: email
           title: Email
         password:
@@ -3705,6 +4567,7 @@ components:
             enum:
             - null
           title: Full Name
+      additionalProperties: false
       type: object
       required:
       - email
@@ -3714,6 +4577,7 @@ components:
       properties:
         email:
           type: string
+          maxLength: 320
           format: email
           title: Email
         password:
@@ -3721,6 +4585,7 @@ components:
           maxLength: 128
           minLength: 1
           title: Password
+      additionalProperties: false
       type: object
       required:
       - email
@@ -3759,27 +4624,6 @@ components:
       - is_admin
       - created_at
       title: UserOut
-    ValidationError:
-      properties:
-        loc:
-          items:
-            anyOf:
-            - type: string
-            - type: integer
-          type: array
-          title: Location
-        msg:
-          type: string
-          title: Message
-        type:
-          type: string
-          title: Error Type
-      type: object
-      required:
-      - loc
-      - msg
-      - type
-      title: ValidationError
     WarningOut:
       properties:
         level:
@@ -4145,21 +4989,71 @@ components:
       - image_url
       - is_active
       title: InverterOut
-    ErrorResponse:
-      type: object
-      required:
-      - detail
+    ErrorBody:
       properties:
-        detail:
+        code:
+          description: 'Машиночитаемый код: по нему клиент выбирает реакцию. VALIDATION_ERROR, MALFORMED_JSON, INVALID_INPUT,
+            UNAUTHORIZED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, CONFLICT, UNSUPPORTED_MEDIA_TYPE, INTERNAL_ERROR'
+          example: VALIDATION_ERROR
+          title: Code
           type: string
-          description: Человеко-читаемое описание ошибки
-        errors:
-          type: array
-          description: Детали ошибок валидации полей
+        message:
+          description: Сообщение для человека; для 500 — только общее
+          title: Message
+          type: string
+        details:
+          description: Ошибочные поля
           items:
-            type: object
-            additionalProperties: true
+            $ref: '#/components/schemas/FieldIssue'
+          title: Details
+          type: array
+        requestId:
+          description: Совпадает с заголовком X-Request-ID и строкой журнала
+          title: Requestid
+          type: string
+        timestamp:
+          description: Время ошибки в UTC, ISO 8601
+          format: date-time
+          title: Timestamp
+          type: string
+      required:
+      - code
+      - message
+      - requestId
+      - timestamp
+      title: ErrorBody
+      type: object
+    FieldIssue:
+      properties:
+        field:
+          description: Имя поля в JSON, параметра запроса или пути; body — запрос целиком
+          title: Field
+          type: string
+        issue:
+          description: Что не так со значением
+          title: Issue
+          type: string
+      required:
+      - field
+      - issue
+      title: FieldIssue
+      type: object
+    Error:
+      description: 'Тело любого ответа 4xx/5xx: {"error": {...}}.'
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+      required:
+      - error
+      title: Error
+      type: object
   securitySchemes:
     HTTPBearer:
       type: http
       scheme: bearer
+  headers:
+    X-Request-ID:
+      description: Идентификатор запроса; совпадает с error.requestId и записью в журнале
+      schema:
+        type: string
+        format: uuid

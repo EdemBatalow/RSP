@@ -9,11 +9,13 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
+from app.schemas.base import RequestModel
+
 #: Деньги в домене — Decimal, в JSON — число с двумя знаками.
 Money = Annotated[Decimal, PlainSerializer(lambda value: float(value), return_type=float)]
 
 
-class OfferCreate(BaseModel):
+class OfferCreate(RequestModel):
     project_id: uuid.UUID = Field(description="Проект, по которому выдаётся предложение")
     configuration_key: str = Field(
         default="recommended", min_length=1, max_length=40, pattern=r"^[a-z_]+$",

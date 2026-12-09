@@ -158,7 +158,7 @@ def test_unknown_calculation_resources_return_404(seeded_api, missing: dict) -> 
     client, _ = seeded_api
     response = client.post("/api/v1/calculate", json={**CALCULATION, **missing})
     assert response.status_code == 404
-    assert isinstance(response.json()["detail"], str)
+    assert response.json()["error"]["code"] == "NOT_FOUND"
 
 
 def _battery_and_inverter_ids(factory, battery_ah: int, inverter_voltage: int) -> tuple[int, int]:

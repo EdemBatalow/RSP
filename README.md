@@ -149,6 +149,22 @@ cd backend && python -m pytest
 
 Отчёт: [lab/07-service-layer](lab/07-service-layer/README.md).
 
+
+### ЛР 8 — валидация и обработка ошибок
+
+Правила проверки — в DTO (`backend/app/schemas/`, лишние поля запрещены), все ошибки —
+в `backend/app/api/errors.py`. Ответ об ошибке:
+`{"error": {"code", "message", "details", "requestId", "timestamp"}}`, у каждого ответа есть
+заголовок `X-Request-ID`, его значение пишется в каждую строку журнала.
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" -d '{"email":"a@b.ru","password":"12345678","role":"admin"}'
+# 400 {"error":{"code":"MALFORMED_JSON",...,"details":[{"field":"role","issue":"неизвестное поле"}],...}}
+```
+
+Отчёт: [lab/08-validation](lab/08-validation/README.md).
+
 ---
 
 ## Backend
@@ -357,7 +373,10 @@ API происходит для точки один раз.
 
 ## API
 
-Полная документация с примерами — <http://localhost:8000/docs>.
+Полная документация с примерами — <http://localhost:8000/docs>, контракт — [`openapi.yaml`](openapi.yaml).
+Ошибки возвращаются в едином формате `{"error": {"code", "message", "details", "requestId", "timestamp"}}`
+с кодами `VALIDATION_ERROR`, `MALFORMED_JSON`, `INVALID_INPUT` (400), `UNAUTHORIZED` (401),
+`FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT` (409), `INTERNAL_ERROR` (500).
 
 | Метод | URL | Назначение |
 |---|---|---|
@@ -371,8 +390,11 @@ API происходит для точки один раз.
 | GET | `/api/v1/reference/regions` | Населённые пункты |
 | GET | `/api/v1/reference/appliances` | Типовые приборы |
 | GET | `/api/v1/reference/insolation` | Инсоляция для координат |
-| GET/POST | `/api/v1/projects` | Список и сохранение проектов |
-| GET/PATCH/DELETE | `/api/v1/projects/{id}` | Работа с проектом |
+| GET/POST | `/api/v1/projects?limit&offset` | Список и сохранение проектов |
+| GET/PUT/PATCH/DELETE | `/api/v1/projects/{id}` | Работа с проектом |
+| POST | `/api/v1/offers` | Коммерческое предложение по проекту |
+| GET | `/api/v1/offers/{id}` | Предложение |
+| POST | `/api/v1/offers/{id}/cancel` | Отмена предложения |
 | POST | `/api/v1/auth/register` | Регистрация |
 | POST | `/api/v1/auth/login` | Вход |
 | POST/PATCH/DELETE | `/api/v1/admin/{panels\|inverters\|batteries}` | Управление каталогом |

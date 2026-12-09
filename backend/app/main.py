@@ -12,25 +12,22 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, status
-from fastapi.encoders import jsonable_encoder
-from fastapi.exceptions import RequestValidationError
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
+from app.api.errors import register_error_handlers
+from app.api.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
+from app.api.openapi import install_openapi
 from app.api.v1 import api_router
 from app.api.v1 import health as health_api
 from app.core.config import settings
-from app.core.errors import (
-    ApplicationError, AuthenticationError, ConflictError, InputValidationError,
-    NotFoundError, PermissionDeniedError,
-)
+from app.core.request_context import configure_logging
 from app.db.health import EngineDatabaseProbe
 from app.db.session import Base, engine, wait_for_database
 from app.models import Battery, InsolationCache, Inverter, Project, SolarPanel, User  # noqa: F401
 from app.services.health import HealthService
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(name)s  %(message)s")
+configure_logging()
 logger = logging.getLogger("solarcalc")
 
 
@@ -68,46 +65,19 @@ app = FastAPI(
 )
 app.state.health_service = build_health_service()
 
+# Порядок: последний добавленный — внешний. CORS снаружи, чтобы заголовки получил и ответ 500,
+# который формирует RequestContextMiddleware.
+app.add_middleware(RequestContextMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[REQUEST_ID_HEADER, "Location"],
 )
-
-
-@app.exception_handler(ApplicationError)
-async def application_error_handler(request: Request, exc: ApplicationError) -> JSONResponse:
-    codes = {
-        AuthenticationError: status.HTTP_401_UNAUTHORIZED,
-        PermissionDeniedError: status.HTTP_403_FORBIDDEN,
-        NotFoundError: status.HTTP_404_NOT_FOUND,
-        ConflictError: status.HTTP_409_CONFLICT,
-        InputValidationError: status.HTTP_400_BAD_REQUEST,
-    }
-    # Подклассы (например, AlreadyExistsError от ConflictError) получают код родителя.
-    code = next(
-        (value for kind, value in codes.items() if isinstance(exc, kind)),
-        status.HTTP_500_INTERNAL_SERVER_ERROR,
-    )
-    return JSONResponse(
-        status_code=code,
-        content={"detail": exc.detail},
-        headers={"WWW-Authenticate": "Bearer"} if isinstance(exc, AuthenticationError) else None,
-    )
-
-
-@app.exception_handler(RequestValidationError)
-async def validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    """Читаемая ошибка валидации вместо стандартного массива FastAPI."""
-    first = exc.errors()[0] if exc.errors() else {}
-    message = first.get("msg", "Некорректные данные")
-    message = message.replace("Value error, ", "")
-    return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content={"detail": message, "errors": jsonable_encoder(exc.errors())},
-    )
+register_error_handlers(app)
+install_openapi(app)
 
 
 # /health без префикса отвечает так же, как /api/v1/health.

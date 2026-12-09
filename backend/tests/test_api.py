@@ -69,7 +69,7 @@ def test_authentication_and_registration_conflict(client: TestClient) -> None:
         json={"email": "OWNER@example.com", "password": "solar-test-password"},
     )
     assert duplicate.status_code == 409
-    assert isinstance(duplicate.json()["detail"], str)
+    assert duplicate.json()["error"]["code"] == "CONFLICT"
 
     login = client.post(
         "/api/v1/auth/login",
@@ -102,7 +102,7 @@ def test_protected_routes_distinguish_missing_identity_and_missing_rights(
     assert client.get("/api/v1/admin/stats", headers=authorization(admin)).status_code == 200
     forbidden = client.get("/api/v1/admin/stats", headers=authorization(user))
     assert forbidden.status_code == 403
-    assert isinstance(forbidden.json()["detail"], str)
+    assert forbidden.json()["error"]["code"] == "FORBIDDEN"
 
 
 def test_project_lifecycle_and_owner_isolation(client: TestClient) -> None:
@@ -150,10 +150,11 @@ def test_validation_error_keeps_the_documented_shape(client: TestClient) -> None
     response = client.post(
         "/api/v1/auth/register", json={"email": "invalid", "password": "short"}
     )
-    assert response.status_code == 422
-    payload = response.json()
-    assert isinstance(payload["detail"], str)
-    assert payload["errors"]
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "VALIDATION_ERROR"
+    assert {item["field"] for item in error["details"]} == {"email", "password"}
+    assert error["requestId"] == response.headers["x-request-id"]
 
 
 def test_offer_lifecycle_and_project_crud(client: TestClient) -> None:

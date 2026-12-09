@@ -5,15 +5,17 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.base import RequestModel
 
-class UserCreate(BaseModel):
-    email: EmailStr
+
+class UserCreate(RequestModel):
+    email: EmailStr = Field(max_length=320)
     password: str = Field(min_length=8, max_length=128)
     full_name: str | None = Field(default=None, max_length=200)
 
 
-class UserLogin(BaseModel):
-    email: EmailStr
+class UserLogin(RequestModel):
+    email: EmailStr = Field(max_length=320)
     password: str = Field(min_length=1, max_length=128)
 
 

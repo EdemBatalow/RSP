@@ -31,10 +31,37 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Машиночитаемый код из тела ошибки: VALIDATION_ERROR, NOT_FOUND, CONFLICT… */
+    readonly code?: string,
+    /** Совпадает с заголовком X-Request-ID и записью в журнале сервера. */
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = 'ApiError';
   }
+}
+
+/** Единый формат ошибки API: {"error": {code, message, details, requestId, timestamp}}. */
+interface ErrorPayload {
+  error?: {
+    code?: string;
+    message?: string;
+    details?: Array<{ field: string; issue: string }>;
+    requestId?: string;
+  };
+}
+
+function toApiError(payload: unknown, status: number): ApiError {
+  const error = (payload as ErrorPayload | null)?.error;
+  if (!error) return new ApiError('Не удалось выполнить запрос', status);
+  const issue = error.details?.[0]?.issue;
+  // Для ошибок валидации конкретное замечание полезнее общего заголовка.
+  let message =
+    issue && (error.code === 'VALIDATION_ERROR' || error.code === 'MALFORMED_JSON')
+      ? issue
+      : (error.message ?? 'Не удалось выполнить запрос');
+  if (status >= 500 && error.requestId) message = `${message} Код запроса: ${error.requestId}`;
+  return new ApiError(message, status, error.code, error.requestId);
 }
 
 export function getToken(): string | null {
@@ -72,15 +99,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 204) return undefined as T;
 
   const text = await response.text();
-  const payload = text ? (JSON.parse(text) as unknown) : null;
-
-  if (!response.ok) {
-    const detail =
-      payload && typeof payload === 'object' && 'detail' in payload
-        ? String((payload as { detail: unknown }).detail)
-        : 'Не удалось выполнить запрос';
-    throw new ApiError(detail, response.status);
+  let payload: unknown = null;
+  try {
+    payload = text ? (JSON.parse(text) as unknown) : null;
+  } catch {
+    // Прокси или сервер вернули не JSON (например, HTML страницы 502).
+    if (response.ok) throw new ApiError('Сервер вернул некорректный ответ', response.status);
   }
+
+  if (!response.ok) throw toApiError(payload, response.status);
 
   return payload as T;
 }

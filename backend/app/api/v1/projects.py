@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import CurrentUser, ProjectServiceDependency
+from app.api.openapi import CONFLICT
 from app.core.config import settings
 from app.schemas.project import ProjectCreate, ProjectOut, ProjectReplace, ProjectSummary, ProjectUpdate
 from app.services.projects import DEFAULT_LIMIT, MAX_LIMIT, ProjectRecord, ProjectSummaryRecord
@@ -70,6 +71,7 @@ def duplicate_project(
     status_code=status.HTTP_204_NO_CONTENT,
     response_model=None,
     summary="Удалить проект",
+    responses=CONFLICT,
 )
 def delete_project(
     project_id: uuid.UUID, service: ProjectServiceDependency, user: CurrentUser

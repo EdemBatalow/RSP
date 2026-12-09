@@ -68,37 +68,8 @@ def normalize_openapi30(document: dict[str, Any]) -> dict[str, Any]:
 def main() -> None:
     from app.main import app
 
+    # Ответы об ошибках (схема Error, 400 вместо 422) описывает само приложение: app/api/openapi.py.
     spec = normalize_openapi30(app.openapi())
-    schemas = spec.setdefault("components", {}).setdefault("schemas", {})
-    schemas["ErrorResponse"] = {
-        "type": "object",
-        "required": ["detail"],
-        "properties": {
-            "detail": {
-                "type": "string",
-                "description": "Человеко-читаемое описание ошибки",
-            },
-            "errors": {
-                "type": "array",
-                "description": "Детали ошибок валидации полей",
-                "items": {"type": "object", "additionalProperties": True},
-            },
-        },
-    }
-    for path_item in spec.get("paths", {}).values():
-        for operation in path_item.values():
-            if not isinstance(operation, dict):
-                continue
-            responses = operation.setdefault("responses", {})
-            if "422" in responses:
-                responses["422"] = {
-                    "description": "Ошибка валидации входных данных",
-                    "content": {
-                        "application/json": {
-                            "schema": {"$ref": "#/components/schemas/ErrorResponse"}
-                        }
-                    },
-                }
     output = yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=120)
     (ROOT / "openapi.yaml").write_bytes(output.encode("utf-8"))
 

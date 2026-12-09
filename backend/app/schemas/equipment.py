@@ -1,15 +1,24 @@
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.base import NotBlank, PartialUpdate, RequestModel
 from app.schemas.calculator import CalculationRequest
 
 InverterType = Literal["hybrid", "off_grid", "on_grid"]
 #: Тип системы для подбора: как у инверторов плюс резервное питание без панелей.
 SelectionSystemType = Literal["hybrid", "off_grid", "on_grid", "backup"]
 BatteryType = Literal["AGM", "GEL", "LiFePO4"]
+
+# Правила полей каталога не слабее ограничений таблиц из migrations/000001.
+Name = Annotated[str, Field(min_length=1, max_length=200), NotBlank]
+Manufacturer = Annotated[str, Field(min_length=1, max_length=120), NotBlank]
+Slug = Annotated[str, Field(min_length=1, max_length=160), NotBlank]
+Url = Annotated[str, Field(max_length=500)]
+#: NUMERIC(12, 2): не больше десяти знаков до запятой.
+Price = Annotated[float, Field(ge=0, le=9_999_999_999.99)]
 
 
 class ORMBase(BaseModel):
@@ -21,35 +30,37 @@ class ORMBase(BaseModel):
 # --------------------------------------------------------------------------------------
 
 
-class SolarPanelBase(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-    manufacturer: str = Field(min_length=1, max_length=120)
+class SolarPanelBase(RequestModel):
+    name: Name
+    manufacturer: Manufacturer
     power_w: int = Field(gt=0, le=1500)
     width_mm: int = Field(gt=0, le=3000)
     height_mm: int = Field(gt=0, le=3000)
-    cell_type: str | None = None
+    cell_type: str | None = Field(default=None, max_length=60)
     weight_kg: float | None = Field(default=None, ge=0, le=200)
-    price: float = Field(ge=0)
-    product_url: str | None = None
-    image_url: str | None = None
+    price: Price
+    product_url: Url | None = None
+    image_url: Url | None = None
     is_active: bool = True
 
 
 class SolarPanelCreate(SolarPanelBase):
-    slug: str = Field(min_length=1, max_length=160)
+    slug: Slug
 
 
-class SolarPanelUpdate(BaseModel):
-    name: str | None = None
-    manufacturer: str | None = None
+class SolarPanelUpdate(PartialUpdate):
+    not_nullable = frozenset({"name", "manufacturer", "power_w", "width_mm", "height_mm", "price", "is_active"})
+
+    name: Name | None = None
+    manufacturer: Manufacturer | None = None
     power_w: int | None = Field(default=None, gt=0, le=1500)
     width_mm: int | None = Field(default=None, gt=0, le=3000)
     height_mm: int | None = Field(default=None, gt=0, le=3000)
-    cell_type: str | None = None
-    weight_kg: float | None = None
-    price: float | None = Field(default=None, ge=0)
-    product_url: str | None = None
-    image_url: str | None = None
+    cell_type: str | None = Field(default=None, max_length=60)
+    weight_kg: float | None = Field(default=None, ge=0, le=200)
+    price: Price | None = None
+    product_url: Url | None = None
+    image_url: Url | None = None
     is_active: bool | None = None
 
 
@@ -77,41 +88,50 @@ class SolarPanelOut(ORMBase):
 # --------------------------------------------------------------------------------------
 
 
-class InverterBase(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-    manufacturer: str = Field(min_length=1, max_length=120)
+class InverterBase(RequestModel):
+    name: Name
+    manufacturer: Manufacturer
     type: InverterType
     power_w: int = Field(gt=0, le=100_000)
     peak_power_w: int | None = Field(default=None, ge=0, le=300_000)
-    battery_voltage: int | None = None
+    battery_voltage: int | None = Field(default=None, gt=0, le=1000)
     mppt_count: int | None = Field(default=None, ge=0, le=12)
     max_pv_power_w: int | None = Field(default=None, ge=0, le=200_000)
     charge_current_a: int | None = Field(default=None, ge=0, le=1000)
     efficiency: float | None = Field(default=None, ge=0, le=100)
-    price: float = Field(ge=0)
-    product_url: str | None = None
-    image_url: str | None = None
+    price: Price
+    product_url: Url | None = None
+    image_url: Url | None = None
     is_active: bool = True
+
+    @model_validator(mode="after")
+    def _peak_not_below_nominal(self) -> "InverterBase":
+        # Связь двух полей: пиковая мощность не может быть меньше номинальной.
+        if self.peak_power_w is not None and self.peak_power_w < self.power_w:
+            raise ValueError("peak_power_w должна быть не меньше power_w")
+        return self
 
 
 class InverterCreate(InverterBase):
-    slug: str = Field(min_length=1, max_length=160)
+    slug: Slug
 
 
-class InverterUpdate(BaseModel):
-    name: str | None = None
-    manufacturer: str | None = None
+class InverterUpdate(PartialUpdate):
+    not_nullable = frozenset({"name", "manufacturer", "type", "power_w", "price", "is_active"})
+
+    name: Name | None = None
+    manufacturer: Manufacturer | None = None
     type: InverterType | None = None
     power_w: int | None = Field(default=None, gt=0, le=100_000)
-    peak_power_w: int | None = None
-    battery_voltage: int | None = None
-    mppt_count: int | None = None
-    max_pv_power_w: int | None = None
-    charge_current_a: int | None = None
-    efficiency: float | None = None
-    price: float | None = Field(default=None, ge=0)
-    product_url: str | None = None
-    image_url: str | None = None
+    peak_power_w: int | None = Field(default=None, ge=0, le=300_000)
+    battery_voltage: int | None = Field(default=None, gt=0, le=1000)
+    mppt_count: int | None = Field(default=None, ge=0, le=12)
+    max_pv_power_w: int | None = Field(default=None, ge=0, le=200_000)
+    charge_current_a: int | None = Field(default=None, ge=0, le=1000)
+    efficiency: float | None = Field(default=None, ge=0, le=100)
+    price: Price | None = None
+    product_url: Url | None = None
+    image_url: Url | None = None
     is_active: bool | None = None
 
 
@@ -139,35 +159,37 @@ class InverterOut(ORMBase):
 # --------------------------------------------------------------------------------------
 
 
-class BatteryBase(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-    manufacturer: str = Field(min_length=1, max_length=120)
+class BatteryBase(RequestModel):
+    name: Name
+    manufacturer: Manufacturer
     type: BatteryType
     capacity_ah: int = Field(gt=0, le=5000)
     voltage: int = Field(gt=0, le=1000)
     dod: float = Field(gt=0, le=1)
     cycles: int | None = Field(default=None, ge=0, le=20_000)
-    price: float = Field(ge=0)
-    product_url: str | None = None
-    image_url: str | None = None
+    price: Price
+    product_url: Url | None = None
+    image_url: Url | None = None
     is_active: bool = True
 
 
 class BatteryCreate(BatteryBase):
-    slug: str = Field(min_length=1, max_length=160)
+    slug: Slug
 
 
-class BatteryUpdate(BaseModel):
-    name: str | None = None
-    manufacturer: str | None = None
+class BatteryUpdate(PartialUpdate):
+    not_nullable = frozenset({"name", "manufacturer", "type", "capacity_ah", "voltage", "dod", "price", "is_active"})
+
+    name: Name | None = None
+    manufacturer: Manufacturer | None = None
     type: BatteryType | None = None
     capacity_ah: int | None = Field(default=None, gt=0, le=5000)
     voltage: int | None = Field(default=None, gt=0, le=1000)
     dod: float | None = Field(default=None, gt=0, le=1)
-    cycles: int | None = None
-    price: float | None = Field(default=None, ge=0)
-    product_url: str | None = None
-    image_url: str | None = None
+    cycles: int | None = Field(default=None, ge=0, le=20_000)
+    price: Price | None = None
+    product_url: Url | None = None
+    image_url: Url | None = None
     is_active: bool | None = None
 
 
@@ -194,7 +216,7 @@ class BatteryOut(ORMBase):
 # --------------------------------------------------------------------------------------
 
 
-class EquipmentSelectRequest(BaseModel):
+class EquipmentSelectRequest(RequestModel):
     pv_power_kw: float = Field(ge=0, le=1000, description="0 — комплект без панелей")
     battery_usable_kwh: float = Field(
         default=0.0, ge=0, le=5000, description="Полезная энергия, которую блок отдаёт нагрузке"
@@ -340,7 +362,7 @@ class ConfigurationOut(BaseModel):
     warnings: list[dict[str, str]]
 
 
-class ConfigurationsRequest(BaseModel):
+class ConfigurationsRequest(RequestModel):
     """Исходные данные расчёта и ограничения размещения оборудования."""
 
     calculation: CalculationRequest

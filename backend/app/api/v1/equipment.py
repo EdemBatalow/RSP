@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query
 
 from app.api.calculation_dependencies import CalculationServiceDependency
 from app.api.catalog_dependencies import CatalogServiceDependency
+from app.api.openapi import NOT_FOUND
 from app.schemas.equipment import (
     BatteryOut, ConfigurationOut, ConfigurationsRequest,
     EquipmentSelectRequest, EquipmentSelectResponse, InverterOut, SolarPanelOut,
@@ -51,7 +52,7 @@ def select_kit(payload: EquipmentSelectRequest, service: CatalogServiceDependenc
 
 @router.post(
     "/configurations", response_model=list[ConfigurationOut],
-    summary="Готовые варианты комплектации под один и тот же дом",
+    summary="Готовые варианты комплектации под один и тот же дом", responses=NOT_FOUND,
 )
 def configurations(
     payload: ConfigurationsRequest,

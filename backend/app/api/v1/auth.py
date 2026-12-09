@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, status
 
 from app.api.deps import AuthServiceDependency, CurrentUser
+from app.api.openapi import CONFLICT
 from app.schemas.auth import Token, UserCreate, UserLogin, UserOut
 from app.services.auth import UserRecord
 
@@ -16,6 +17,7 @@ router = APIRouter(prefix="/auth", tags=["Авторизация"])
     response_model=Token,
     status_code=status.HTTP_201_CREATED,
     summary="Регистрация",
+    responses=CONFLICT,
 )
 def register(payload: UserCreate, service: AuthServiceDependency) -> Token:
     result = service.register(str(payload.email), payload.password, payload.full_name)
