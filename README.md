@@ -121,6 +121,20 @@ docker compose exec app python -m app.db.seed   # наполнить катал�
 > сообщает `Missing dependencies for SOCKS support`. Обходится без изменения настроек
 > системы: `set NO_PROXY=pypi.org,files.pythonhosted.org,pypi.python.org` перед `pip install`.
 
+
+### ЛР 6 — слой доступа к данным
+
+Доменные модели и ошибки — `backend/app/domain/`, репозитории на SQLAlchemy Core —
+`backend/app/repositories/`. Тесты репозиториев на PostgreSQL:
+
+```bash
+docker compose up -d db
+cd backend
+TEST_DATABASE_URL=postgresql+psycopg://solarcalc:<DB_PASSWORD>@localhost:5432/solarcalc_test python -m pytest tests/test_repositories.py
+```
+
+Отчёт: [lab/06-repository](lab/06-repository/README.md).
+
 ---
 
 ## Backend

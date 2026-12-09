@@ -23,7 +23,7 @@ def imports_in(path: Path) -> set[str]:
 def test_business_services_have_no_http_or_sql_dependency() -> None:
     violations = []
     forbidden = ("fastapi", "starlette", "sqlalchemy", "httpx", "app.api")
-    for path in (APP / "services").rglob("*.py"):
+    for path in [*(APP / "services").rglob("*.py"), *(APP / "domain").rglob("*.py")]:
         for module in imports_in(path):
             if any(module == prefix or module.startswith(f"{prefix}.") for prefix in forbidden):
                 violations.append(f"{path.name}: {module}")

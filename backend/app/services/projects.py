@@ -3,37 +3,22 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any
 
-from app.core.errors import NotFoundError
+from app.domain.errors import NotFoundError
+from app.domain.models import Project
+from app.domain.repositories import ProjectRepository
 
+#: Совместимость: проект, с которым работают сервисы и API.
+ProjectRecord = Project
 
-class ProjectRecord(Protocol):
-    id: uuid.UUID
-    user_id: uuid.UUID
-    title: str
-    input_data: dict[str, Any]
-    calculation_result: dict[str, Any] | None
-    equipment_selection: dict[str, Any] | None
-    roof_layout: dict[str, Any] | None
-    created_at: datetime
-    updated_at: datetime
-
-
-class ProjectRepository(Protocol):
-    def get(self, project_id: uuid.UUID) -> ProjectRecord | None: ...
-
-    def list_for_owner(self, user_id: uuid.UUID) -> Sequence[ProjectRecord]: ...
-
-    def create(self, user_id: uuid.UUID, data: Mapping[str, Any]) -> ProjectRecord: ...
-
-    def update(self, project: ProjectRecord, changes: Mapping[str, Any]) -> ProjectRecord: ...
-
-    def delete(self, project: ProjectRecord) -> None: ...
+#: Размер страницы списка по умолчанию и предел.
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 100
 
 
 @dataclass(frozen=True)
@@ -48,7 +33,7 @@ class ProjectSummaryRecord:
     total_budget: float | None
 
 
-def summarize_project(project: ProjectRecord) -> ProjectSummaryRecord:
+def summarize_project(project: Project) -> ProjectSummaryRecord:
     result = project.calculation_result or {}
     array = result.get("array") or {}
     battery = result.get("battery") or {}
@@ -70,26 +55,29 @@ class ProjectService:
     def __init__(self, projects: ProjectRepository) -> None:
         self.projects = projects
 
-    def list_for_owner(self, user_id: uuid.UUID) -> list[ProjectSummaryRecord]:
-        return [summarize_project(project) for project in self.projects.list_for_owner(user_id)]
+    def list_for_owner(
+        self, user_id: uuid.UUID, limit: int = DEFAULT_LIMIT, offset: int = 0
+    ) -> list[ProjectSummaryRecord]:
+        found = self.projects.list(user_id=user_id, limit=limit, offset=offset)
+        return [summarize_project(project) for project in found]
 
-    def get_owned(self, user_id: uuid.UUID, project_id: uuid.UUID) -> ProjectRecord:
-        project = self.projects.get(project_id)
-        if project is None or project.user_id != user_id:
+    def get_owned(self, user_id: uuid.UUID, project_id: uuid.UUID) -> Project:
+        project = self.projects.get_by_id(project_id)
+        if project.user_id != user_id:
             # Do not disclose that another user's project exists.
             raise NotFoundError("Проект не найден")
         return project
 
-    def create(self, user_id: uuid.UUID, data: Mapping[str, Any]) -> ProjectRecord:
+    def create(self, user_id: uuid.UUID, data: Mapping[str, Any]) -> Project:
         return self.projects.create(user_id, data)
 
     def update(
         self, user_id: uuid.UUID, project_id: uuid.UUID, changes: Mapping[str, Any]
-    ) -> ProjectRecord:
-        project = self.get_owned(user_id, project_id)
-        return self.projects.update(project, changes)
+    ) -> Project:
+        self.get_owned(user_id, project_id)
+        return self.projects.update(project_id, changes)
 
-    def duplicate(self, user_id: uuid.UUID, project_id: uuid.UUID) -> ProjectRecord:
+    def duplicate(self, user_id: uuid.UUID, project_id: uuid.UUID) -> Project:
         source = self.get_owned(user_id, project_id)
         data = deepcopy(
             {
@@ -103,4 +91,5 @@ class ProjectService:
         return self.projects.create(user_id, data)
 
     def delete(self, user_id: uuid.UUID, project_id: uuid.UUID) -> None:
-        self.projects.delete(self.get_owned(user_id, project_id))
+        self.get_owned(user_id, project_id)
+        self.projects.delete(project_id)

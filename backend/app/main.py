@@ -84,10 +84,15 @@ async def application_error_handler(request: Request, exc: ApplicationError) -> 
         PermissionDeniedError: status.HTTP_403_FORBIDDEN,
         NotFoundError: status.HTTP_404_NOT_FOUND,
         ConflictError: status.HTTP_409_CONFLICT,
-        InputValidationError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+        InputValidationError: status.HTTP_400_BAD_REQUEST,
     }
+    # Подклассы (например, AlreadyExistsError от ConflictError) получают код родителя.
+    code = next(
+        (value for kind, value in codes.items() if isinstance(exc, kind)),
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+    )
     return JSONResponse(
-        status_code=codes.get(type(exc), status.HTTP_500_INTERNAL_SERVER_ERROR),
+        status_code=code,
         content={"detail": exc.detail},
         headers={"WWW-Authenticate": "Bearer"} if isinstance(exc, AuthenticationError) else None,
     )

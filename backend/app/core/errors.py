@@ -1,27 +1,12 @@
-"""Ошибки сценариев приложения, независимые от HTTP и хранилища."""
+"""Совместимость: ошибки предметной области живут в app.domain.errors."""
 
-
-class ApplicationError(Exception):
-    def __init__(self, detail: str) -> None:
-        super().__init__(detail)
-        self.detail = detail
-
-
-class NotFoundError(ApplicationError):
-    pass
-
-
-class ConflictError(ApplicationError):
-    pass
-
-
-class AuthenticationError(ApplicationError):
-    pass
-
-
-class PermissionDeniedError(ApplicationError):
-    pass
-
-
-class InputValidationError(ApplicationError):
-    pass
+from app.domain.errors import (  # noqa: F401
+    AlreadyExistsError,
+    ApplicationError,
+    AuthenticationError,
+    ConflictError,
+    InputValidationError,
+    InvalidInputError,
+    NotFoundError,
+    PermissionDeniedError,
+)

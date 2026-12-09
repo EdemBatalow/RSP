@@ -4,46 +4,49 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
-from types import SimpleNamespace
 
 import pytest
 
-from app.core.errors import NotFoundError
+from app.domain.errors import NotFoundError
+from app.domain.models import Project
 from app.services.projects import ProjectService
 
 
 class MemoryProjects:
-    def __init__(self) -> None:
-        self.records: dict[uuid.UUID, SimpleNamespace] = {}
+    """Хранилище в памяти с тем же интерфейсом, что у SQL-репозитория."""
 
-    def get(self, project_id):
-        return self.records.get(project_id)
+    def __init__(self) -> None:
+        self.records: dict[uuid.UUID, Project] = {}
+
+    def get_by_id(self, project_id):
+        if project_id not in self.records:
+            raise NotFoundError("Проект не найден")
+        return self.records[project_id]
 
     def create(self, user_id, data):
-        project = SimpleNamespace(
-            id=uuid.uuid4(),
-            user_id=user_id,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
-            calculation_result=None,
-            equipment_selection=None,
-            roof_layout=None,
+        now = datetime.now(timezone.utc)
+        project = Project(
+            id=uuid.uuid4(), user_id=user_id, title=data.get("title", "Новый расчёт"),
+            input_data=data.get("input_data", {}), calculation_result=data.get("calculation_result"),
+            equipment_selection=data.get("equipment_selection"), roof_layout=data.get("roof_layout"),
+            created_at=now, updated_at=now,
         )
-        for name, value in data.items():
-            setattr(project, name, value)
         self.records[project.id] = project
         return project
 
-    def update(self, project, changes):
+    def update(self, project_id, changes):
+        project = self.get_by_id(project_id)
         for name, value in changes.items():
             setattr(project, name, value)
         return project
 
-    def delete(self, project):
-        del self.records[project.id]
+    def delete(self, project_id):
+        self.get_by_id(project_id)
+        del self.records[project_id]
 
-    def list_for_owner(self, user_id):
-        return [project for project in self.records.values() if project.user_id == user_id]
+    def list(self, *, user_id, limit, offset):
+        owned = [p for p in self.records.values() if user_id is None or p.user_id == user_id]
+        return owned[offset:offset + limit]
 
 
 def test_service_prevents_changes_to_another_owners_project() -> None:
