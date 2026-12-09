@@ -473,29 +473,59 @@ paths:
       - Проекты
       summary: Список проектов
       operationId: list_projects_api_v1_projects_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Размер страницы, 1–100
+          default: 50
+          title: Limit
+        description: Размер страницы, 1–100
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: Сколько записей пропустить
+          default: 0
+          title: Offset
+        description: Сколько записей пропустить
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
+                type: array
                 items:
                   $ref: '#/components/schemas/ProjectSummary'
-                type: array
                 title: Response List Projects Api V1 Projects Get
-      security:
-      - HTTPBearer: []
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       tags:
       - Проекты
       summary: Сохранить проект
       operationId: create_project_api_v1_projects_post
+      security:
+      - HTTPBearer: []
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectCreate'
-        required: true
       responses:
         '201':
           description: Successful Response
@@ -509,8 +539,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-      security:
-      - HTTPBearer: []
   /api/v1/projects/{project_id}:
     get:
       tags:
@@ -527,6 +555,40 @@ paths:
           type: string
           format: uuid
           title: Project Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      tags:
+      - Проекты
+      summary: Заменить проект целиком
+      operationId: replace_project_api_v1_projects__project_id__put
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: project_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Project Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectReplace'
       responses:
         '200':
           description: Successful Response
@@ -621,6 +683,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/offers:
+    post:
+      tags:
+      - Коммерческие предложения
+      summary: Выдать коммерческое предложение по проекту
+      operationId: create_offer_api_v1_offers_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/v1/offers/{offer_id}:
+    get:
+      tags:
+      - Коммерческие предложения
+      summary: Коммерческое предложение
+      operationId: get_offer_api_v1_offers__offer_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: offer_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Offer Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferOut'
+        '422':
+          description: Ошибка валидации входных данных
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/offers/{offer_id}/cancel:
+    post:
+      tags:
+      - Коммерческие предложения
+      summary: Отменить предложение
+      operationId: cancel_offer_api_v1_offers__offer_id__cancel_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: offer_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Offer Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferOut'
         '422':
           description: Ошибка валидации входных данных
           content:
@@ -2378,6 +2525,78 @@ components:
       - monthly_ghi
       - annual_ghi
       title: LocationOut
+    OfferCreate:
+      properties:
+        project_id:
+          type: string
+          format: uuid
+          title: Project Id
+          description: Проект, по которому выдаётся предложение
+        configuration_key:
+          type: string
+          maxLength: 40
+          minLength: 1
+          pattern: ^[a-z_]+$
+          title: Configuration Key
+          description: 'Вариант комплектации: recommended, no_battery, winter…'
+          default: recommended
+        valid_days:
+          type: integer
+          maximum: 30.0
+          minimum: 1.0
+          title: Valid Days
+          description: Срок действия, дней
+          default: 14
+      type: object
+      required:
+      - project_id
+      title: OfferCreate
+    OfferOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        project_id:
+          type: string
+          format: uuid
+          title: Project Id
+        configuration_key:
+          type: string
+          title: Configuration Key
+        total_price:
+          type: number
+          title: Total Price
+        status:
+          type: string
+          enum:
+          - active
+          - cancelled
+          - expired
+          title: Status
+        valid_until:
+          type: string
+          format: date-time
+          title: Valid Until
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - project_id
+      - configuration_key
+      - total_price
+      - status
+      - valid_until
+      - created_at
+      - updated_at
+      title: OfferOut
     ProjectCreate:
       properties:
         title:
@@ -2478,6 +2697,50 @@ components:
       - created_at
       - updated_at
       title: ProjectOut
+    ProjectReplace:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+        input_data:
+          additionalProperties: true
+          type: object
+          title: Input Data
+        calculation_result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Calculation Result
+        equipment_selection:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Equipment Selection
+        roof_layout:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: string
+            nullable: true
+            enum:
+            - null
+          title: Roof Layout
+      type: object
+      required:
+      - title
+      - input_data
+      title: ProjectReplace
+      description: 'Полная замена проекта (PUT): поля, которых нет в запросе, становятся пустыми.'
     ProjectSummary:
       properties:
         id:

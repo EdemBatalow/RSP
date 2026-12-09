@@ -15,6 +15,16 @@ class ProjectCreate(BaseModel):
     roof_layout: dict[str, Any] | None = None
 
 
+class ProjectReplace(BaseModel):
+    """Полная замена проекта (PUT): поля, которых нет в запросе, становятся пустыми."""
+
+    title: str = Field(min_length=1, max_length=200)
+    input_data: dict[str, Any]
+    calculation_result: dict[str, Any] | None = None
+    equipment_selection: dict[str, Any] | None = None
+    roof_layout: dict[str, Any] | None = None
+
+
 class ProjectUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     input_data: dict[str, Any] | None = None

@@ -9,9 +9,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.repositories.offers import SqlAlchemyOfferRepository
 from app.repositories.projects import SqlAlchemyProjectRepository
 from app.repositories.users import SqlAlchemyUserRepository
 from app.services.auth import AuthService, UserRecord
+from app.services.offers import OfferService
 from app.services.projects import ProjectService
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -28,7 +30,12 @@ def get_project_service(db: DbSession) -> ProjectService:
     return ProjectService(SqlAlchemyProjectRepository(db))
 
 
+def get_offer_service(db: DbSession) -> OfferService:
+    return OfferService(SqlAlchemyOfferRepository(db), SqlAlchemyProjectRepository(db))
+
+
 AuthServiceDependency = Annotated[AuthService, Depends(get_auth_service)]
+OfferServiceDependency = Annotated[OfferService, Depends(get_offer_service)]
 ProjectServiceDependency = Annotated[ProjectService, Depends(get_project_service)]
 
 

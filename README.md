@@ -135,6 +135,20 @@ TEST_DATABASE_URL=postgresql+psycopg://solarcalc:<DB_PASSWORD>@localhost:5432/so
 
 Отчёт: [lab/06-repository](lab/06-repository/README.md).
 
+
+### ЛР 7 — сервисный слой и CRUD
+
+Проекты — полный CRUD (`GET /projects?limit&offset`, `PUT`), коммерческие предложения —
+`POST /offers`, `GET /offers/{id}`, `POST /offers/{id}/cancel` с бизнес-правилами в
+`backend/app/services/offers.py`.
+
+```bash
+docker compose up --build -d
+cd backend && python -m pytest
+```
+
+Отчёт: [lab/07-service-layer](lab/07-service-layer/README.md).
+
 ---
 
 ## Backend
