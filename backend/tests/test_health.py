@@ -54,8 +54,9 @@ def test_health_reports_metadata_and_available_database(
     assert first.status_code == 200
     assert first.headers["content-type"].startswith("application/json")
     payload = first.json()
-    assert payload["status"] == "pass"
-    assert payload["database"] == "up"
+    assert payload["status"] == "UP"
+    assert payload["db"] == "UP"
+    assert payload["timestamp"].endswith("Z")
     assert payload["app_name"] == settings.project_name
     assert payload["version"] == settings.app_version
     assert payload["environment"] == settings.app_env
@@ -72,5 +73,5 @@ def test_health_returns_503_when_database_is_down(
     response = client.get(path)
 
     assert response.status_code == 503
-    assert response.json()["status"] == "fail"
-    assert response.json()["database"] == "down"
+    assert response.json()["status"] == "DOWN"
+    assert response.json()["db"] == "DOWN"

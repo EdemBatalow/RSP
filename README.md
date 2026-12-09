@@ -12,6 +12,10 @@
 
 ## Содержание
 
+- [О продукте](#о-продукте)
+- [Стек](#стек)
+- [Архитектура](#архитектура)
+- [Запуск с нуля через Docker Compose](#запуск-с-нуля-через-docker-compose)
 - [Структура репозитория](#структура-репозитория)
 - [Быстрый старт](#быстрый-старт)
 - [Backend](#backend)
@@ -21,6 +25,144 @@
 - [API](#api)
 - [Тесты](#тесты)
 - [Известные ограничения](#известные-ограничения)
+
+---
+
+## О продукте
+
+**Вариант:** сервис расчёта солнечной электростанции для частного дома с сохранением
+проектов и выдачей коммерческих предложений.
+
+| Сущность | Что хранит | Таблица |
+|---|---|---|
+| Пользователь | e-mail, хеш пароля bcrypt, роль `user`/`admin` | `users` |
+| Проект | исходные данные, результат расчёта, подобранный комплект, раскладка на крыше | `projects` |
+| Коммерческое предложение | цена комплекта, срок действия, статус `active`/`cancelled`/`expired` | `offers` |
+| Каталог | панели, инверторы, аккумуляторы с ценами и ссылками | `solar_panels`, `inverters`, `batteries` |
+| Кэш инсоляции | помесячная радиация по координатам из NASA POWER | `insolation_cache` |
+
+Роли: **гость** считает станцию и смотрит каталог; **user** сохраняет свои проекты и получает
+по ним коммерческие предложения; **admin** ведёт каталог и видит проекты всех пользователей.
+
+Бизнес-правила предложений: выдаётся только по своему проекту с готовой сметой; у проекта не
+больше одного действующего предложения; отменить можно только действующее и не истёкшее;
+проект с выданными предложениями удалить нельзя.
+
+## Стек
+
+| Часть | Технологии |
+|---|---|
+| Backend | Python 3.14, FastAPI, Pydantic 2, SQLAlchemy 2 (Core), psycopg 3, PyJWT, bcrypt, uvicorn |
+| База данных | PostgreSQL 16, миграции golang-migrate (`migrations/*.sql`); SQLite для локального запуска |
+| Frontend | Next.js 15, React 19, TypeScript, Tailwind 4, Zustand |
+| Инфраструктура | Docker (многоэтапный образ), Docker Compose: `db` → `migrate` → `app` |
+| Тесты | pytest, FastAPI TestClient, openapi-spec-validator |
+
+## Архитектура
+
+Многослойный монолит, зависимости направлены внутрь:
+
+```
+HTTP ─► middleware: CORS → X-Request-ID и перехват 500 → журнал запросов (JSON)
+     ─► api/v1 (маршруты, DTO Pydantic, проверка JWT и ролей)
+     ─► services (бизнес-правила, владение ресурсом; без HTTP и SQL)
+     ─► domain (модели, ошибки, интерфейсы репозиториев)
+     ◄─ repositories (SQLAlchemy Core, перевод ошибок БД в ошибки домена) ─► PostgreSQL
+```
+
+Ошибки всех слоёв превращаются в ответ единого формата в `backend/app/api/errors.py`.
+Подробно — [ARCHITECTURE.md](ARCHITECTURE.md): контейнеры, компоненты, схема БД
+([бд.png](бд.png)), диаграмма C4 ([C4.png](C4.png)). Контракт API — [openapi.yaml](openapi.yaml).
+
+## Запуск с нуля через Docker Compose
+
+```bash
+git clone https://github.com/EdemBatalow/RSP.git && cd RSP
+python scripts/init_env.py        # .env со случайными DB_PASSWORD и JWT_SECRET
+#   или: cp .env.example .env и задать DB_PASSWORD и JWT_SECRET вручную
+docker compose up --build -d      # db → migrate (SQL-миграции) → app (наполняет пустой каталог)
+curl -s http://localhost:8000/api/v1/health
+# {"status":"UP","db":"UP",...}
+```
+
+API — <http://localhost:8000/api/v1>, Swagger UI — <http://localhost:8000/docs>. Ничего
+вручную делать не нужно: миграции применяет сервис `migrate`, пустой каталог оборудования
+наполняет контейнер `app` при старте. У `db` и `app` настроен healthcheck: `app`
+становится `unhealthy`, если `/api/v1/health` отвечает 503 (база недоступна).
+Первый зарегистрированный аккаунт получает роль `admin`.
+
+Полный сброс данных: `docker compose down -v && docker compose up --build -d`.
+
+### Переменные Docker Compose (`.env`)
+
+| Переменная | По умолчанию | Назначение |
+|---|---|---|
+| `DB_USER`, `DB_NAME` | `solarcalc` | Пользователь и база PostgreSQL |
+| `DB_PASSWORD` | обязательна | Пароль базы: только латинские буквы и цифры |
+| `DB_MAX_CONNS` | `10` | Пул соединений приложения |
+| `DB_HOST_PORT` | `5432` | Порт PostgreSQL на хосте (только 127.0.0.1) |
+| `HTTP_PORT` | `8000` | Порт API на хосте (только 127.0.0.1) |
+| `JWT_SECRET` | обязательна | Ключ подписи JWT, не короче 32 символов |
+| `JWT_TTL` | `1209600` | Время жизни токена, секунды |
+
+Переменные приложения при запуске без Docker — в разделе [Настройки](#настройки).
+
+### Примеры запросов
+
+```bash
+API=http://localhost:8000/api/v1
+
+# регистрация и вход
+curl -s -X POST $API/auth/register -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"solar-test-password"}'
+TOKEN=$(curl -s -X POST $API/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"solar-test-password"}' \
+  | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+
+# расчёт станции (без токена)
+curl -s -X POST $API/calculate -H "Content-Type: application/json" \
+  -d '{"monthly_consumption_kwh":[300,280,260,220,200,190,210,220,230,260,290,320],"region_slug":"simferopol","system_type":"hybrid","roof":{"azimuth":0}}' > calc.json
+
+# сохранить проект с расчётом и выдать по нему коммерческое предложение
+PROJECT=$(python -c "import json; print(json.dumps({'title':'Мой дом','input_data':{},'calculation_result':json.load(open('calc.json'))}))" \
+  | curl -s -X POST $API/projects -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d @- \
+  | python -c "import sys, json; print(json.load(sys.stdin)['id'])")
+curl -s -X POST $API/offers -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d "{\"project_id\":\"$PROJECT\"}"
+curl -s "$API/projects?limit=10&offset=0" -H "Authorization: Bearer $TOKEN"
+
+# ошибка в едином формате: 409 CONFLICT при повторной выдаче
+curl -s -X POST $API/offers -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d "{\"project_id\":\"$PROJECT\"}"
+```
+
+### Журнал и наблюдаемость
+
+Приложение пишет журнал в stdout в формате JSON, по одной записи на запрос:
+
+```json
+{"timestamp": "2026-12-09T12:49:03.815Z", "level": "INFO", "logger": "solarcalc.access",
+ "requestId": "023ab7f4-…", "message": "POST /api/v1/projects 201", "method": "POST",
+ "path": "/api/v1/projects", "status": 201, "latency_ms": 24.1, "userId": "40093a99-…"}
+```
+
+Заголовки (в том числе `Authorization`), строка запроса и тело не пишутся. Тот же `requestId`
+возвращается в заголовке `X-Request-ID` и в теле ошибки, поэтому по ответу клиента ошибка
+находится в журнале: `docker compose logs app | grep <requestId>`.
+
+### Лабораторные работы
+
+| № | Тема | Отчёт |
+|---|---|---|
+| 1 | Архитектура информационной системы | [lab/01-architecture](lab/01-architecture/) |
+| 3 | Многослойная архитектура | [lab/03-layered](lab/03-layered/README.md) |
+| 4 | Docker | [lab/04-docker](lab/04-docker/README.md) |
+| 5 | PostgreSQL, миграции, Docker Compose | [lab/05-postgres-compose](lab/05-postgres-compose/README.md) |
+| 6 | Слой доступа к данным (Repository) | [lab/06-repository](lab/06-repository/README.md) |
+| 7 | Сервисный слой и CRUD | [lab/07-service-layer](lab/07-service-layer/README.md) |
+| 8 | Валидация и обработка ошибок | [lab/08-validation](lab/08-validation/README.md) |
+| 9 | Аутентификация и авторизация JWT | [lab/09-auth](lab/09-auth/README.md) |
+| 10 | Тестирование, наблюдаемость и сборка | [lab/10-final](lab/10-final/README.md) |
 
 ---
 
@@ -38,8 +180,10 @@ SolarCalc Pro/
 ├── lab/                   отчёты по лабораторным работам
 ├── backend/               FastAPI + SQLAlchemy: расчёты, каталог, проекты, авторизация
 │   ├── app/
-│   │   ├── api/v1/        эндпоинты: calculate, equipment, reference, projects, auth, admin
-│   │   ├── core/          конфигурация и безопасность
+│   │   ├── api/           middleware, обработчик ошибок, описание ошибок в OpenAPI
+│   │   ├── api/v1/        эндпоинты: calculate, equipment, reference, projects, offers, auth, admin
+│   │   ├── core/          конфигурация, JWT и пароли, идентификатор запроса и журнал
+│   │   ├── domain/        доменные модели, ошибки и интерфейсы репозиториев
 │   │   ├── data/          каталог оборудования, регионы, типовые приборы
 │   │   ├── db/            сессии, создание схемы, наполнение справочника
 │   │   ├── models/        таблицы SQLAlchemy
@@ -47,7 +191,7 @@ SolarCalc Pro/
 │   │   ├── services/      бизнес-сценарии, расчётное ядро, интерфейсы хранения
 │   │   ├── repositories/  SQL-запросы и сохранение данных
 │   │   └── integrations/  адаптер внешнего API NASA POWER
-│   └── tests/             регрессионные тесты расчётного ядра
+│   └── tests/             модульные, HTTP, интеграционные и сквозной (E2E) тесты
 └── frontend/              Next.js 15 + TypeScript + Tailwind 4
     └── src/
         ├── app/           маршруты: /, /calculator, /calculator/roof, /projects, /admin, /login
@@ -109,8 +253,7 @@ docker run -d --name solarcalc-api -p 8000:8000 -e JWT_SECRET=<строка от
 
 ```bash
 python scripts/init_env.py     # .env со случайными паролем базы и ключом JWT
-docker compose up --build -d   # db → migrate → app
-docker compose exec app python -m app.db.seed   # наполнить каталог
+docker compose up --build -d   # db → migrate → app; пустой каталог наполняется при старте app
 ```
 
 Бэкенд доступен на <http://localhost:8000>, PostgreSQL — на `localhost:5432`; оба порта
@@ -189,6 +332,16 @@ curl -s http://localhost:8000/api/v1/projects -H "Authorization: Bearer $TOKEN"
 ```
 
 Отчёт: [lab/09-auth](lab/09-auth/README.md).
+
+
+### ЛР 10 — тестирование, наблюдаемость и сборка
+
+`GET /api/v1/health` выполняет `SELECT 1`: 200 `{"status":"UP","db":"UP"}` или 503
+`{"status":"DOWN","db":"DOWN"}`. Журнал запросов — JSON с `requestId`, методом, путём,
+статусом, `latency_ms` и `userId`. Запуск с нуля — `docker compose down -v && docker compose up --build -d`,
+сквозной тест — `backend/tests/test_e2e.py`.
+
+Отчёт: [lab/10-final](lab/10-final/README.md).
 
 ---
 
@@ -446,16 +599,31 @@ curl -X POST http://localhost:8000/api/v1/calculate \
 
 ## Тесты
 
+Все тесты — одной командой (база не нужна: интеграционные тесты берут SQLite в памяти):
+
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-python -m pytest -p no:cacheprovider
+python -m pytest
 ```
 
-Тесты покрывают расчётное ядро, подбор, HTTP API, авторизацию, права доступа,
-проекты, кэш, конфигурацию, повторные подключения к базе и health check. Также
-проверяются границы слоёв (сервисы не импортируют FastAPI, SQLAlchemy и HTTP-клиент,
-а маршруты не содержат SQL) и соответствие SQL-миграций моделям SQLAlchemy.
+Те же интеграционные и сквозной тесты на настоящем PostgreSQL из Docker Compose — схема
+создаётся SQL-миграциями в отдельной базе `solarcalc_test`:
+
+```bash
+docker compose up -d db
+TEST_DATABASE_URL=postgresql+psycopg://solarcalc:<DB_PASSWORD>@localhost:5432/solarcalc_test python -m pytest
+```
+
+| Уровень | Файлы | Что проверяется |
+|---|---|---|
+| Модульные | `test_offer_service.py`, `test_project_service.py`, `test_calculations.py`, `test_equipment_selector.py` | бизнес-правила на заглушках репозиториев, расчётное ядро, подбор |
+| Веб-слой | `test_api_errors.py`, `test_api_security.py`, `test_api.py`, `test_health.py` | валидация и единый формат ошибок, `X-Request-ID`, 401/403, роли и владение, health 200/503 |
+| Интеграционные | `test_repositories.py`, `test_migrations.py`, `test_database.py` | SQL-запросы и ограничения БД, миграции, переподключение к базе |
+| Сквозной (E2E) | `test_e2e.py` | регистрация → вход → расчёт → проект → список/карточка → предложение → конфликт и бизнес-ошибка → удаление; журнал без токенов |
+| Контракт | `test_openapi.py`, `test_architecture.py` | `openapi.yaml` валиден и совпадает с кодом; границы слоёв |
+
+После изменения API контракт пересобирается командой `python scripts/generate_openapi.py`.
 
 Проверка типов фронтенда:
 

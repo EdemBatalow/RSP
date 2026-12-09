@@ -21,7 +21,7 @@ def get_health_service(request: Request) -> HealthService:
     responses={
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": HealthResponse,
-            "description": "База данных недоступна",
+            "description": "База данных недоступна: status и db — DOWN",
         }
     },
 )
@@ -29,6 +29,6 @@ def health(
     response: Response, service: Annotated[HealthService, Depends(get_health_service)]
 ) -> HealthResponse:
     report = HealthResponse.model_validate(service.snapshot())
-    if report.status != "pass":
+    if report.status != "UP":
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return report

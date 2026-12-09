@@ -3,7 +3,9 @@
 Запуск:  python -m app.db.seed
          docker compose exec app python -m app.db.seed   (PostgreSQL в Docker Compose)
 Повторный запуск безопасен: позиции сопоставляются по slug и обновляются, а не
-дублируются. Флаг --reset очищает справочник перед наполнением.
+дублируются. Флаг --reset очищает справочник перед наполнением, флаг --if-empty
+наполняет только пустой справочник (так контейнер app делает при каждом старте:
+чистая база получает каталог, а правки администратора не перезаписываются).
 
 На локальной SQLite команда сама создаёт таблицы. Схему PostgreSQL создают
 только SQL-миграции из каталога migrations/.
@@ -117,10 +119,17 @@ def reset_catalog(db: Session) -> None:
     db.commit()
 
 
-def run(reset: bool = False) -> None:
+def catalog_is_empty(db: Session) -> bool:
+    return all(db.scalar(select(model.id).limit(1)) is None for model in (SolarPanel, Inverter, Battery))
+
+
+def run(reset: bool = False, if_empty: bool = False) -> None:
     create_tables()
     ensure_columns()
     with SessionLocal() as db:
+        if if_empty and not catalog_is_empty(db):
+            print("Каталог уже заполнен — наполнение пропущено")
+            return
         if reset:
             reset_catalog(db)
 
@@ -137,6 +146,7 @@ def run(reset: bool = False) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Наполнение справочника оборудования")
     parser.add_argument("--reset", action="store_true", help="очистить справочник перед наполнением")
+    parser.add_argument("--if-empty", action="store_true", help="наполнить, только если справочник пуст")
     args = parser.parse_args()
-    run(reset=args.reset)
+    run(reset=args.reset, if_empty=args.if_empty)
     sys.exit(0)

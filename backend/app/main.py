@@ -16,7 +16,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import register_error_handlers
-from app.api.middleware import REQUEST_ID_HEADER, RequestContextMiddleware
+from app.api.middleware import REQUEST_ID_HEADER, AccessLogMiddleware, RequestContextMiddleware
 from app.api.openapi import install_openapi
 from app.api.v1 import api_router
 from app.api.v1 import health as health_api
@@ -66,7 +66,8 @@ app = FastAPI(
 app.state.health_service = build_health_service()
 
 # Порядок: последний добавленный — внешний. CORS снаружи, чтобы заголовки получил и ответ 500,
-# который формирует RequestContextMiddleware.
+# который формирует RequestContextMiddleware; журнал запросов — сразу после идентификатора.
+app.add_middleware(AccessLogMiddleware)
 app.add_middleware(RequestContextMiddleware)
 app.add_middleware(
     CORSMiddleware,

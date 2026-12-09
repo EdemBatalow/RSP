@@ -50,3 +50,26 @@ def test_normalization_preserves_numeric_and_literal_constraints() -> None:
     assert validator.is_valid({"power": 1, "status": "pass"})
     assert not validator.is_valid({"power": 0, "status": "pass"})
     assert not validator.is_valid({"power": 1, "status": "fail"})
+
+
+def test_exported_contract_is_in_sync_with_the_application() -> None:
+    """openapi.yaml пересобирается scripts/generate_openapi.py; расхождение с кодом — ошибка."""
+    from app.main import app
+
+    expected = yaml.safe_load(yaml.safe_dump(generator.normalize_openapi30(app.openapi()), allow_unicode=True))
+    document = yaml.safe_load((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
+    assert document == expected, "openapi.yaml устарел: выполните python scripts/generate_openapi.py"
+
+
+def test_contract_documents_security_and_error_responses() -> None:
+    document = yaml.safe_load((ROOT / "openapi.yaml").read_text(encoding="utf-8"))
+    assert document["components"]["securitySchemes"]["bearerAuth"]["scheme"] == "bearer"
+    assert "Error" in document["components"]["schemas"]
+    statuses = {
+        status for item in document["paths"].values() for operation in item.values()
+        for status in operation["responses"]
+    }
+    assert {"400", "401", "403", "404", "409", "500", "503"} <= statuses
+    offers = document["paths"]["/api/v1/offers"]["post"]
+    assert offers["security"] == [{"bearerAuth": []}]
+    assert offers["responses"]["409"]["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/Error"}

@@ -1,6 +1,7 @@
 """Состояние сервиса: процесс и доступность базы данных, без HTTP и SQL."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Protocol
 
@@ -23,12 +24,14 @@ class HealthService:
         self._started_at = clock()
 
     def snapshot(self) -> dict[str, object]:
-        database_up = self.database.is_available()
+        """Без базы приложение не обслужит ни один запрос с данными, поэтому её отказ — DOWN."""
+        state = "UP" if self.database.is_available() else "DOWN"
         return {
-            "status": "pass" if database_up else "fail",
+            "status": state,
+            "db": state,
             "app_name": self.app_name,
             "version": self.version,
             "environment": self.environment,
-            "database": "up" if database_up else "down",
             "uptime_seconds": round(max(0.0, self._clock() - self._started_at), 3),
+            "timestamp": datetime.now(UTC).replace(microsecond=0),
         }

@@ -3,6 +3,9 @@ info:
   title: SolarCalc Pro API
   description: Расчёт и проектирование солнечных электростанций. Все инженерные формулы выполняются на сервере.
   version: 1.0.0
+servers:
+- url: /
+  description: Текущий хост; в Docker Compose — http://localhost:8000
 paths:
   /health:
     get:
@@ -29,13 +32,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: База данных недоступна
+          description: 'База данных недоступна: status и db — DOWN'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
           headers:
             X-Request-ID: *id001
+      security: []
   /api/v1/health:
     get:
       tags:
@@ -60,13 +64,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: База данных недоступна
+          description: 'База данных недоступна: status и db — DOWN'
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
           headers:
             X-Request-ID: *id001
+      security: []
   /api/v1/calculate:
     post:
       tags:
@@ -112,6 +117,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/calculate/tilt:
     post:
       tags:
@@ -157,6 +163,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/equipment/panels:
     get:
       tags:
@@ -211,6 +218,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/equipment/inverters:
     get:
       tags:
@@ -277,6 +285,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/equipment/batteries:
     get:
       tags:
@@ -332,6 +341,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/equipment/select:
     post:
       tags:
@@ -369,6 +379,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/equipment/configurations:
     post:
       tags:
@@ -417,6 +428,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/reference/regions:
     get:
       tags:
@@ -463,6 +475,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/reference/appliances:
     get:
       tags:
@@ -509,6 +522,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/reference/appliance-categories:
     get:
       tags:
@@ -535,6 +549,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/reference/system-types:
     get:
       tags:
@@ -562,6 +577,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/reference/battery-types:
     get:
       tags:
@@ -589,6 +605,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/reference/azimuth-presets:
     get:
       tags:
@@ -615,6 +632,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/reference/insolation:
     get:
       tags:
@@ -676,6 +694,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/projects:
     get:
       tags:
@@ -1381,6 +1400,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/auth/login:
     post:
       tags:
@@ -1426,6 +1446,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+      security: []
   /api/v1/auth/me:
     get:
       tags:
@@ -3172,10 +3193,17 @@ components:
         status:
           type: string
           enum:
-          - pass
-          - fail
+          - UP
+          - DOWN
           title: Status
-          description: pass — сервис готов к работе, fail — база данных недоступна
+          description: UP — сервис готов обслуживать запросы, DOWN — база данных недоступна
+        db:
+          type: string
+          enum:
+          - UP
+          - DOWN
+          title: Db
+          description: Результат запроса SELECT 1 к базе данных
         app_name:
           type: string
           title: App Name
@@ -3185,25 +3213,24 @@ components:
         environment:
           type: string
           title: Environment
-        database:
-          type: string
-          enum:
-          - up
-          - down
-          title: Database
-          description: Результат запроса SELECT 1 к базе данных
         uptime_seconds:
           type: number
           minimum: 0.0
           title: Uptime Seconds
+        timestamp:
+          type: string
+          format: date-time
+          title: Timestamp
+          description: Время проверки, UTC
       type: object
       required:
       - status
+      - db
       - app_name
       - version
       - environment
-      - database
       - uptime_seconds
+      - timestamp
       title: HealthResponse
     InverterCreate:
       properties:

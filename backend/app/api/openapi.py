@@ -53,7 +53,10 @@ def document_errors(schema: dict[str, Any]) -> dict[str, Any]:
                 responses.setdefault("400", {})
             if "{" in path:
                 responses.setdefault("404", {})
-            if operation.get("security"):
+            if not operation.get("security"):
+                # Публичная операция: явно, а не по умолчанию.
+                operation["security"] = []
+            else:
                 responses.setdefault("401", {})
                 # 403: администрирование (роль) и записи по id (владелец или admin).
                 if "/admin/" in path or "{" in path:
@@ -73,6 +76,8 @@ def install_openapi(app: FastAPI) -> None:
         if app.openapi_schema is None:
             app.openapi_schema = document_errors(get_openapi(
                 title=app.title, version=app.version, description=app.description, routes=app.routes,
+                # Относительный адрес: Swagger UI обращается к тому же хосту, с которого открыт.
+                servers=[{"url": "/", "description": "Текущий хост; в Docker Compose — http://localhost:8000"}],
             ))
         return app.openapi_schema
 
