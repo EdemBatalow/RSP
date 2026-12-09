@@ -51,7 +51,8 @@ services:
     ports:
       - "127.0.0.1:${HTTP_PORT:-8000}:8000"
     environment:
-      SECRET_KEY: ${SECRET_KEY:?Задайте SECRET_KEY в .env}
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env}
+      JWT_TTL: ${JWT_TTL:-1209600}
       DB_HOST: db
       DB_PORT: 5432
       DB_USER: ${DB_USER}

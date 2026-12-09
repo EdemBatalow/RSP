@@ -3,4 +3,4 @@
 import os
 
 
-os.environ.setdefault("SECRET_KEY", "pytest-only-secret-not-for-deployment-32-characters")
+os.environ.setdefault("JWT_SECRET", "pytest-only-secret-not-for-deployment-32-characters")

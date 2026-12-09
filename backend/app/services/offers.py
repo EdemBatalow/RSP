@@ -1,7 +1,8 @@
 """Коммерческие предложения: бизнес-правила без HTTP и SQL.
 
 Правила:
-1. Предложение выдаётся по существующему проекту владельца          → NotFoundError (404)
+1. Предложение выдаётся по существующему проекту владельца          → NotFoundError (404),
+   чужой проект — PermissionDeniedError (403), администратору доступен любой
 2. В проекте должен быть расчёт с ценой больше нуля                  → InvalidInputError (400)
 3. У проекта не больше одного действующего предложения               → ConflictError (409)
 4. Отменить можно только действующее и ещё не истёкшее предложение   → ConflictError (409)
@@ -18,8 +19,8 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.domain.errors import ConflictError, InvalidInputError, NotFoundError
-from app.domain.models import OFFER_ACTIVE, OFFER_CANCELLED, OFFER_EXPIRED, Offer, Project
+from app.domain.errors import ConflictError, InvalidInputError, PermissionDeniedError
+from app.domain.models import OFFER_ACTIVE, OFFER_CANCELLED, OFFER_EXPIRED, Actor, Offer, Project
 from app.domain.repositories import OfferRepository, ProjectRepository
 
 STATUS_LABEL = {OFFER_ACTIVE: "действует", OFFER_CANCELLED: "отменено", OFFER_EXPIRED: "истекло"}
@@ -64,20 +65,21 @@ class OfferService:
         self.projects = projects
         self.clock = clock
 
-    def _owned_project(self, user_id: uuid.UUID, project_id: uuid.UUID) -> Project:
+    def _owned_project(self, actor: Actor, project_id: uuid.UUID) -> Project:
+        """Предложения проекта видит и меняет его владелец или администратор; иначе 403."""
         project = self.projects.get_by_id(project_id)
-        if project.user_id != user_id:
-            raise NotFoundError("Проект не найден")
+        if not actor.can_access(project.user_id):
+            raise PermissionDeniedError("Нет доступа к предложениям чужого проекта")
         return project
 
     def create(
         self,
-        user_id: uuid.UUID,
+        actor: Actor,
         project_id: uuid.UUID,
         configuration_key: str = "recommended",
         valid_days: int = DEFAULT_VALID_DAYS,
     ) -> Offer:
-        project = self._owned_project(user_id, project_id)   # правило 1
+        project = self._owned_project(actor, project_id)     # правило 1
         price = offer_price(project)                           # правило 2
         now = self.clock()
 
@@ -98,13 +100,13 @@ class OfferService:
             valid_until=now + timedelta(days=valid_days),
         )
 
-    def get(self, user_id: uuid.UUID, offer_id: uuid.UUID) -> Offer:
+    def get(self, actor: Actor, offer_id: uuid.UUID) -> Offer:
         offer = self.offers.get_by_id(offer_id)
-        self._owned_project(user_id, offer.project_id)
+        self._owned_project(actor, offer.project_id)
         return offer
 
-    def cancel(self, user_id: uuid.UUID, offer_id: uuid.UUID) -> Offer:
-        offer = self.get(user_id, offer_id)
+    def cancel(self, actor: Actor, offer_id: uuid.UUID) -> Offer:
+        offer = self.get(actor, offer_id)
         if offer.status != OFFER_ACTIVE:                       # правило 4
             raise ConflictError(f"Предложение уже {STATUS_LABEL.get(offer.status, offer.status)}")
         if aware(offer.valid_until) <= self.clock():

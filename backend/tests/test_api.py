@@ -123,9 +123,9 @@ def test_project_lifecycle_and_owner_isolation(client: TestClient) -> None:
     assert listing.json()[0]["array_power_kw"] == 4.5
     assert client.get("/api/v1/projects", headers=stranger_headers).json() == []
 
-    assert client.get(uri, headers=stranger_headers).status_code == 404
-    assert client.patch(uri, json={"title": "Чужое"}, headers=stranger_headers).status_code == 404
-    assert client.delete(uri, headers=stranger_headers).status_code == 404
+    assert client.get(uri, headers=stranger_headers).status_code == 403
+    assert client.patch(uri, json={"title": "Чужое"}, headers=stranger_headers).status_code == 403
+    assert client.delete(uri, headers=stranger_headers).status_code == 403
 
     patched = client.patch(uri, json={"title": "Дом в Симферополе"}, headers=owner_headers)
     assert patched.status_code == 200

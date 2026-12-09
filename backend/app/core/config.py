@@ -1,8 +1,9 @@
 """Конфигурация приложения.
 
 Все настройки читаются из переменных окружения или файла `.env` в корне backend.
-Переменные процесса имеют приоритет над `.env`. SECRET_KEY обязателен:
-scripts/init_env.py создаёт .env со случайным ключом, не попадающим в Git.
+Переменные процесса имеют приоритет над `.env`. JWT_SECRET обязателен (прежнее имя
+SECRET_KEY тоже принимается): scripts/init_env.py создаёт .env со случайным ключом,
+не попадающим в Git.
 
 База данных выбирается так:
 - задан DB_HOST — PostgreSQL, параметры берутся из DB_HOST, DB_PORT, DB_USER,
@@ -56,8 +57,14 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'solarcalc.db').as_posix()}"
 
     # --- безопасность ---
-    secret_key: str = Field(min_length=32, repr=False)
-    access_token_expire_minutes: int = 60 * 24 * 14  # две недели
+    # Ключ подписи JWT: только из окружения, в коде значения по умолчанию нет.
+    jwt_secret: str = Field(
+        min_length=32, repr=False, validation_alias=AliasChoices("JWT_SECRET", "SECRET_KEY")
+    )
+    # Время жизни токена, секунды; по умолчанию две недели.
+    jwt_ttl: int = Field(
+        default=14 * 24 * 3600, ge=60, le=90 * 24 * 3600, validation_alias=AliasChoices("JWT_TTL")
+    )
     jwt_algorithm: str = "HS256"
 
     # --- CORS ---

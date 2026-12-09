@@ -349,6 +349,7 @@ export interface User {
   id: string;
   email: string;
   full_name: string | null;
+  role: 'user' | 'admin';
   is_admin: boolean;
   created_at: string;
 }
@@ -356,6 +357,8 @@ export interface User {
 export interface AuthToken {
   access_token: string;
   token_type: string;
+  /** Время жизни токена, секунды. */
+  expires_in: number;
   user: User;
 }
 

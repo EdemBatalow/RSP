@@ -683,7 +683,7 @@ paths:
       summary: Список проектов
       operationId: list_projects_api_v1_projects_get
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: limit
         in: query
@@ -729,7 +729,7 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
           content:
             application/json:
               schema:
@@ -748,7 +748,7 @@ paths:
       summary: Сохранить проект
       operationId: create_project_api_v1_projects_post
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -775,7 +775,7 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
           content:
             application/json:
               schema:
@@ -795,7 +795,7 @@ paths:
       summary: Проект
       operationId: get_project_api_v1_projects__project_id__get
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: project_id
         in: path
@@ -824,7 +824,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -851,7 +859,7 @@ paths:
       summary: Заменить проект целиком
       operationId: replace_project_api_v1_projects__project_id__put
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: project_id
         in: path
@@ -886,7 +894,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -913,7 +929,7 @@ paths:
       summary: Обновить проект
       operationId: update_project_api_v1_projects__project_id__patch
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: project_id
         in: path
@@ -948,7 +964,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -975,7 +999,7 @@ paths:
       summary: Удалить проект
       operationId: delete_project_api_v1_projects__project_id__delete
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: project_id
         in: path
@@ -1000,7 +1024,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1036,7 +1068,7 @@ paths:
       summary: Дублировать проект
       operationId: duplicate_project_api_v1_projects__project_id__duplicate_post
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: project_id
         in: path
@@ -1065,7 +1097,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1118,7 +1158,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
+          headers:
+            X-Request-ID: *id001
           content:
             application/json:
               schema:
@@ -1148,7 +1196,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
   /api/v1/offers/{offer_id}:
     get:
       tags:
@@ -1156,7 +1204,7 @@ paths:
       summary: Коммерческое предложение
       operationId: get_offer_api_v1_offers__offer_id__get
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: offer_id
         in: path
@@ -1185,7 +1233,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1213,7 +1269,7 @@ paths:
       summary: Отменить предложение
       operationId: cancel_offer_api_v1_offers__offer_id__cancel_post
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: offer_id
         in: path
@@ -1242,7 +1298,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1276,6 +1340,7 @@ paths:
       tags:
       - Авторизация
       summary: Регистрация
+      description: Новый аккаунт получает роль user (первый в пустой базе — admin) и сразу токен.
       operationId: register_api_v1_auth_register_post
       requestBody:
         content:
@@ -1345,6 +1410,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '401':
+          description: 'Неверная почта или пароль: UNAUTHORIZED'
+          headers:
+            X-Request-ID: *id001
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           headers:
             X-Request-ID: *id001
@@ -1371,7 +1444,7 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
           content:
             application/json:
               schema:
@@ -1385,7 +1458,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
   /api/v1/admin/panels:
     post:
       tags:
@@ -1418,7 +1491,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1432,7 +1513,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
   /api/v1/admin/panels/{panel_id}:
     patch:
       tags:
@@ -1440,7 +1521,7 @@ paths:
       summary: Изменить панель
       operationId: update_panel_api_v1_admin_panels__panel_id__patch
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: panel_id
         in: path
@@ -1474,7 +1555,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1501,7 +1590,7 @@ paths:
       summary: Удалить панель
       operationId: delete_panel_api_v1_admin_panels__panel_id__delete
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: panel_id
         in: path
@@ -1525,7 +1614,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1578,7 +1675,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1592,7 +1697,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
   /api/v1/admin/inverters/{inverter_id}:
     patch:
       tags:
@@ -1600,7 +1705,7 @@ paths:
       summary: Изменить инвертор
       operationId: update_inverter_api_v1_admin_inverters__inverter_id__patch
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: inverter_id
         in: path
@@ -1634,7 +1739,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1661,7 +1774,7 @@ paths:
       summary: Удалить инвертор
       operationId: delete_inverter_api_v1_admin_inverters__inverter_id__delete
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: inverter_id
         in: path
@@ -1685,7 +1798,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1738,7 +1859,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1752,7 +1881,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
   /api/v1/admin/batteries/{battery_id}:
     patch:
       tags:
@@ -1760,7 +1889,7 @@ paths:
       summary: Изменить аккумулятор
       operationId: update_battery_api_v1_admin_batteries__battery_id__patch
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: battery_id
         in: path
@@ -1794,7 +1923,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1821,7 +1958,7 @@ paths:
       summary: Удалить аккумулятор
       operationId: delete_battery_api_v1_admin_batteries__battery_id__delete
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
       parameters:
       - name: battery_id
         in: path
@@ -1845,7 +1982,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1887,7 +2032,15 @@ paths:
         '401':
           headers:
             X-Request-ID: *id001
-          description: 'Нет действительного токена: UNAUTHORIZED'
+          description: 'Нет токена, подпись неверна или срок истёк: UNAUTHORIZED'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          headers:
+            X-Request-ID: *id001
+          description: 'Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN'
           content:
             application/json:
               schema:
@@ -1901,7 +2054,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       security:
-      - HTTPBearer: []
+      - bearerAuth: []
 components:
   schemas:
     AppliancePresetOut:
@@ -4539,13 +4692,19 @@ components:
           type: string
           title: Token Type
           default: bearer
+        expires_in:
+          type: integer
+          title: Expires In
+          description: Время жизни токена, секунды (JWT_TTL)
         user:
           $ref: '#/components/schemas/UserOut'
       type: object
       required:
       - access_token
+      - expires_in
       - user
       title: Token
+      description: 'Ответ регистрации и входа: JWT (claims sub/userId, role, iat, exp) и данные пользователя.'
     UserCreate:
       properties:
         email:
@@ -4609,6 +4768,12 @@ components:
             enum:
             - null
           title: Full Name
+        role:
+          type: string
+          enum:
+          - user
+          - admin
+          title: Role
         is_admin:
           type: boolean
           title: Is Admin
@@ -4621,9 +4786,11 @@ components:
       - id
       - email
       - full_name
+      - role
       - is_admin
       - created_at
       title: UserOut
+      description: Данные пользователя без пароля и его хеша.
     WarningOut:
       properties:
         level:
@@ -5048,9 +5215,11 @@ components:
       title: Error
       type: object
   securitySchemes:
-    HTTPBearer:
+    bearerAuth:
       type: http
+      description: 'JWT из POST /api/v1/auth/login: Authorization: Bearer <token>'
       scheme: bearer
+      bearerFormat: JWT
   headers:
     X-Request-ID:
       description: Идентификатор запроса; совпадает с error.requestId и записью в журнале

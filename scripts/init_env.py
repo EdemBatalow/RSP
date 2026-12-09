@@ -1,7 +1,7 @@
 """Create local .env files from their templates without overwriting existing ones.
 
-- backend/.env — local run of the backend (python -m app), random SECRET_KEY;
-- .env         — Docker Compose, random DB_PASSWORD and SECRET_KEY.
+- backend/.env — local run of the backend (python -m app), random JWT_SECRET;
+- .env         — Docker Compose, random DB_PASSWORD and JWT_SECRET.
 
 Secrets are written to the files only and never printed.
 """
@@ -36,8 +36,8 @@ def create_env(directory: Path, replacements: dict[str, str]) -> None:
 
 
 def main() -> None:
-    create_env(ROOT / "backend", {"SECRET_KEY": secrets.token_urlsafe(48)})
-    create_env(ROOT, {"DB_PASSWORD": random_password(), "SECRET_KEY": secrets.token_urlsafe(48)})
+    create_env(ROOT / "backend", {"JWT_SECRET": secrets.token_urlsafe(48)})
+    create_env(ROOT, {"DB_PASSWORD": random_password(), "JWT_SECRET": secrets.token_urlsafe(48)})
 
 
 if __name__ == "__main__":

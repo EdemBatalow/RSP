@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -20,16 +21,22 @@ class UserLogin(RequestModel):
 
 
 class UserOut(BaseModel):
+    """Данные пользователя без пароля и его хеша."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     email: EmailStr
     full_name: str | None
+    role: Literal["user", "admin"]
     is_admin: bool
     created_at: datetime
 
 
 class Token(BaseModel):
+    """Ответ регистрации и входа: JWT (claims sub/userId, role, iat, exp) и данные пользователя."""
+
     access_token: str
     token_type: str = "bearer"
+    expires_in: int = Field(description="Время жизни токена, секунды (JWT_TTL)")
     user: UserOut

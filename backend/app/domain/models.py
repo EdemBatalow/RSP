@@ -13,6 +13,11 @@ from decimal import Decimal
 from typing import Any
 
 
+#: Роли пользователей.
+ROLE_USER = "user"
+ROLE_ADMIN = "admin"
+
+
 @dataclass
 class User:
     id: uuid.UUID
@@ -25,7 +30,23 @@ class User:
 
     @property
     def role(self) -> str:
-        return "admin" if self.is_admin else "user"
+        return ROLE_ADMIN if self.is_admin else ROLE_USER
+
+
+@dataclass(frozen=True)
+class Actor:
+    """Кто выполняет действие: идентификатор и роль из контекста запроса."""
+
+    user_id: uuid.UUID
+    role: str
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == ROLE_ADMIN
+
+    def can_access(self, owner_id: uuid.UUID) -> bool:
+        """Владелец работает со своими записями, администратор — с любыми."""
+        return self.is_admin or self.user_id == owner_id
 
 
 @dataclass

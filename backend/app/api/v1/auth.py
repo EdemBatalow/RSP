@@ -7,9 +7,16 @@ from fastapi import APIRouter, status
 from app.api.deps import AuthServiceDependency, CurrentUser
 from app.api.openapi import CONFLICT
 from app.schemas.auth import Token, UserCreate, UserLogin, UserOut
-from app.services.auth import UserRecord
+from app.services.auth import AuthResult, UserRecord
 
 router = APIRouter(prefix="/auth", tags=["Авторизация"])
+
+
+def token_response(result: AuthResult) -> Token:
+    return Token(
+        access_token=result.access_token, expires_in=result.expires_in,
+        user=UserOut.model_validate(result.user),
+    )
 
 
 @router.post(
@@ -20,14 +27,13 @@ router = APIRouter(prefix="/auth", tags=["Авторизация"])
     responses=CONFLICT,
 )
 def register(payload: UserCreate, service: AuthServiceDependency) -> Token:
-    result = service.register(str(payload.email), payload.password, payload.full_name)
-    return Token(access_token=result.access_token, user=UserOut.model_validate(result.user))
+    """Новый аккаунт получает роль user (первый в пустой базе — admin) и сразу токен."""
+    return token_response(service.register(str(payload.email), payload.password, payload.full_name))
 
 
-@router.post("/login", response_model=Token, summary="Вход")
+@router.post("/login", response_model=Token, summary="Вход", responses={401: {"description": "Неверная почта или пароль: UNAUTHORIZED"}})
 def login(payload: UserLogin, service: AuthServiceDependency) -> Token:
-    result = service.login(str(payload.email), payload.password)
-    return Token(access_token=result.access_token, user=UserOut.model_validate(result.user))
+    return token_response(service.login(str(payload.email), payload.password))
 
 
 @router.get("/me", response_model=UserOut, summary="Текущий пользователь")

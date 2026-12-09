@@ -14,8 +14,8 @@ REQUEST_ID_REF = {"$ref": "#/components/headers/X-Request-ID"}
 
 DESCRIPTIONS = {
     "400": "Ошибка в запросе: VALIDATION_ERROR, MALFORMED_JSON или INVALID_INPUT",
-    "401": "Нет действительного токена: UNAUTHORIZED",
-    "403": "Недостаточно прав: FORBIDDEN",
+    "401": "Нет токена, подпись неверна или срок истёк: UNAUTHORIZED",
+    "403": "Роль не допускает операцию или ресурс принадлежит другому пользователю: FORBIDDEN",
     "404": "Ресурс не найден: NOT_FOUND",
     "409": "Конфликт с состоянием ресурса: CONFLICT",
     "500": "Непредвиденная ошибка: INTERNAL_ERROR, подробности только в журнале",
@@ -25,6 +25,7 @@ DESCRIPTIONS = {
 #: Для явного описания в декораторах: responses={**NOT_FOUND, **CONFLICT}.
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"description": DESCRIPTIONS["404"]}}
 CONFLICT: dict[int | str, dict[str, Any]] = {409: {"description": DESCRIPTIONS["409"]}}
+FORBIDDEN: dict[int | str, dict[str, Any]] = {403: {"description": DESCRIPTIONS["403"]}}
 
 HTTP_METHODS = {"get", "put", "post", "delete", "patch", "options", "head", "trace"}
 
@@ -54,6 +55,9 @@ def document_errors(schema: dict[str, Any]) -> dict[str, Any]:
                 responses.setdefault("404", {})
             if operation.get("security"):
                 responses.setdefault("401", {})
+                # 403: администрирование (роль) и записи по id (владелец или admin).
+                if "/admin/" in path or "{" in path:
+                    responses.setdefault("403", {})
             responses.setdefault("500", {})
             for status, response in responses.items():
                 response.setdefault("headers", {})["X-Request-ID"] = REQUEST_ID_REF

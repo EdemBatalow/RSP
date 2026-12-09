@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.domain.errors import NotFoundError
-from app.domain.models import Project
+from app.domain.errors import NotFoundError, PermissionDeniedError
+from app.domain.models import ROLE_ADMIN, ROLE_USER, Actor, Project
 from app.services.projects import ProjectService
 
 
@@ -52,27 +52,38 @@ class MemoryProjects:
 def test_service_prevents_changes_to_another_owners_project() -> None:
     repository = MemoryProjects()
     service = ProjectService(repository)
-    owner_id, stranger_id = uuid.uuid4(), uuid.uuid4()
-    project = service.create(owner_id, {"title": "Мой дом", "input_data": {}})
+    owner, stranger = Actor(uuid.uuid4(), ROLE_USER), Actor(uuid.uuid4(), ROLE_USER)
+    project = service.create(owner.user_id, {"title": "Мой дом", "input_data": {}})
 
+    with pytest.raises(PermissionDeniedError):
+        service.update(stranger, project.id, {"title": "Чужое изменение"})
+    with pytest.raises(PermissionDeniedError):
+        service.delete(stranger, project.id)
     with pytest.raises(NotFoundError):
-        service.update(stranger_id, project.id, {"title": "Чужое изменение"})
-    with pytest.raises(NotFoundError):
-        service.delete(stranger_id, project.id)
+        service.get_owned(stranger, uuid.uuid4())
 
-    assert service.get_owned(owner_id, project.id).title == "Мой дом"
-    assert service.list_for_owner(stranger_id) == []
+    assert service.get_owned(owner, project.id).title == "Мой дом"
+    assert service.list_for_owner(stranger.user_id) == []
+
+
+def test_admin_may_open_any_project_and_copy_becomes_his() -> None:
+    service = ProjectService(MemoryProjects())
+    owner, admin = Actor(uuid.uuid4(), ROLE_USER), Actor(uuid.uuid4(), ROLE_ADMIN)
+    project = service.create(owner.user_id, {"title": "Дом клиента", "input_data": {}})
+
+    assert service.get_owned(admin, project.id).title == "Дом клиента"
+    assert service.duplicate(admin, project.id).user_id == admin.user_id
 
 
 def test_duplicate_project_has_independent_nested_input_data() -> None:
     service = ProjectService(MemoryProjects())
-    owner_id = uuid.uuid4()
+    owner = Actor(uuid.uuid4(), ROLE_USER)
     source = service.create(
-        owner_id,
+        owner.user_id,
         {"title": "Мой дом", "input_data": {"devices": [{"power_w": 100}]}},
     )
 
-    copy = service.duplicate(owner_id, source.id)
+    copy = service.duplicate(owner, source.id)
     copy.input_data["devices"][0]["power_w"] = 200
 
     assert copy.id != source.id

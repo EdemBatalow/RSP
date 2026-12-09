@@ -2,7 +2,7 @@
 #
 # Сборка:  docker build -t solarcalc-api:latest .
 # Запуск:  docker run -d --name solarcalc-api -p 8000:8000 \
-#            -e SECRET_KEY=<случайная строка от 32 символов> solarcalc-api:latest
+#            -e JWT_SECRET=<случайная строка от 32 символов> solarcalc-api:latest
 
 # --- Этап 1: сборка зависимостей ---
 FROM python:3.14-slim AS builder

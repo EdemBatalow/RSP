@@ -5,7 +5,9 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
-from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
+from app.core.security import (
+    access_token_ttl, create_access_token, decode_access_token, hash_password, verify_password,
+)
 from app.domain.errors import (
     AlreadyExistsError,
     AuthenticationError,
@@ -13,7 +15,7 @@ from app.domain.errors import (
     NotFoundError,
     PermissionDeniedError,
 )
-from app.domain.models import User
+from app.domain.models import ROLE_ADMIN, Actor, User
 from app.domain.repositories import UserRepository
 
 #: Пользователь, с которым работают сервисы и API.
@@ -24,6 +26,10 @@ UserRecord = User
 class AuthResult:
     access_token: str
     user: UserRecord
+    expires_in: int
+
+
+INVALID_CREDENTIALS = "Неверная почта или пароль"
 
 
 class AuthService:
@@ -43,43 +49,47 @@ class AuthService:
             )
         except AlreadyExistsError as error:
             raise ConflictError("Аккаунт с такой почтой уже существует") from error
-        return AuthResult(create_access_token(user.id), user)
+        return self._issue(user)
 
     def login(self, email: str, password: str) -> AuthResult:
         try:
             user: User | None = self.users.get_by_email(email.lower())
         except NotFoundError:
             user = None
+        # Одно сообщение и для неизвестной почты, и для неверного пароля: по ответу нельзя
+        # узнать, зарегистрирован ли адрес.
         if user is None or not verify_password(password, user.hashed_password):
-            raise AuthenticationError("Неверная почта или пароль")
+            raise AuthenticationError(INVALID_CREDENTIALS)
         if not user.is_active:
             raise PermissionDeniedError("Аккаунт отключён")
-        return AuthResult(create_access_token(user.id), user)
+        return self._issue(user)
 
-    def current_user(self, access_token: str | None) -> UserRecord | None:
-        if access_token is None:
-            return None
+    def authenticate(self, access_token: str | None) -> UserRecord:
+        """Пользователь по токену; нет токена, подпись или срок неверны, аккаунта нет — 401."""
+        if not access_token:
+            raise AuthenticationError("Требуется авторизация: передайте заголовок Authorization: Bearer <token>")
         payload = decode_access_token(access_token)
         if payload is None:
-            return None
+            raise AuthenticationError("Недействительный или просроченный токен")
         try:
-            user_id = uuid.UUID(str(payload.get("sub")))
-        except (ValueError, TypeError):
-            return None
-        try:
-            user = self.users.get_by_id(user_id)
-        except NotFoundError:
-            return None
-        return user if user.is_active else None
-
-    @staticmethod
-    def require_user(user: UserRecord | None) -> UserRecord:
-        if user is None:
-            raise AuthenticationError("Требуется авторизация")
+            user = self.users.get_by_id(uuid.UUID(str(payload["sub"])))
+        except (ValueError, NotFoundError):
+            raise AuthenticationError("Недействительный или просроченный токен") from None
+        if not user.is_active:
+            raise AuthenticationError("Аккаунт отключён")
         return user
 
     @staticmethod
-    def require_admin(user: UserRecord) -> UserRecord:
-        if not user.is_admin:
-            raise PermissionDeniedError("Недостаточно прав")
-        return user
+    def actor(user: UserRecord) -> Actor:
+        # Роль берётся из базы, а не только из токена: снятие прав действует сразу.
+        return Actor(user_id=user.id, role=user.role)
+
+    @staticmethod
+    def require_admin(actor: Actor) -> Actor:
+        if actor.role != ROLE_ADMIN:
+            raise PermissionDeniedError("Операция доступна только администратору")
+        return actor
+
+    @staticmethod
+    def _issue(user: UserRecord) -> AuthResult:
+        return AuthResult(create_access_token(user.id, user.role), user, access_token_ttl())

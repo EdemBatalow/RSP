@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.domain.models import Actor
 from app.repositories.offers import SqlAlchemyOfferRepository
 from app.repositories.projects import SqlAlchemyProjectRepository
 from app.repositories.users import SqlAlchemyUserRepository
@@ -16,7 +17,12 @@ from app.services.auth import AuthService, UserRecord
 from app.services.offers import OfferService
 from app.services.projects import ProjectService
 
-bearer_scheme = HTTPBearer(auto_error=False)
+#: Схема bearerAuth в OpenAPI. auto_error=False: отсутствие токена превращается в 401
+#: единого формата в AuthService, а не в стандартный ответ FastAPI.
+bearer_scheme = HTTPBearer(
+    auto_error=False, scheme_name="bearerAuth", bearerFormat="JWT",
+    description="JWT из POST /api/v1/auth/login: Authorization: Bearer <token>",
+)
 
 DbSession = Annotated[Session, Depends(get_db)]
 Credentials = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)]
@@ -39,25 +45,25 @@ OfferServiceDependency = Annotated[OfferService, Depends(get_offer_service)]
 ProjectServiceDependency = Annotated[ProjectService, Depends(get_project_service)]
 
 
-def get_current_user_optional(
-    credentials: Credentials, service: AuthServiceDependency
-) -> UserRecord | None:
-    return service.current_user(credentials.credentials if credentials is not None else None)
-
-
 def get_current_user(
-    user: Annotated[UserRecord | None, Depends(get_current_user_optional)],
-    service: AuthServiceDependency,
+    request: Request, credentials: Credentials, service: AuthServiceDependency
 ) -> UserRecord:
-    return service.require_user(user)
+    """Проверяет Bearer-токен (подпись, срок) и кладёт userId и role в контекст запроса."""
+    user = service.authenticate(credentials.credentials if credentials is not None else None)
+    request.state.user_id = str(user.id)
+    request.state.role = user.role
+    return user
 
 
-def require_admin(
-    user: Annotated[UserRecord, Depends(get_current_user)], service: AuthServiceDependency
-) -> UserRecord:
-    return service.require_admin(user)
+def get_current_actor(user: Annotated[UserRecord, Depends(get_current_user)]) -> Actor:
+    return AuthService.actor(user)
+
+
+def require_admin(actor: Annotated[Actor, Depends(get_current_actor)]) -> Actor:
+    """RBAC: администрирование каталога — только роль admin, иначе 403."""
+    return AuthService.require_admin(actor)
 
 
 CurrentUser = Annotated[UserRecord, Depends(get_current_user)]
-OptionalUser = Annotated[UserRecord | None, Depends(get_current_user_optional)]
-AdminUser = Annotated[UserRecord, Depends(require_admin)]
+CurrentActor = Annotated[Actor, Depends(get_current_actor)]
+AdminUser = Annotated[Actor, Depends(require_admin)]

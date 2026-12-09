@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from app.domain.errors import NotFoundError
-from app.domain.models import Project
+from app.domain.errors import PermissionDeniedError
+from app.domain.models import Actor, Project
 from app.domain.repositories import ProjectRepository
 
 #: Совместимость: проект, с которым работают сервисы и API.
@@ -61,24 +61,23 @@ class ProjectService:
         found = self.projects.list(user_id=user_id, limit=limit, offset=offset)
         return [summarize_project(project) for project in found]
 
-    def get_owned(self, user_id: uuid.UUID, project_id: uuid.UUID) -> Project:
+    def get_owned(self, actor: Actor, project_id: uuid.UUID) -> Project:
+        """Проект владельца; администратору доступен любой. Чужой проект — 403."""
         project = self.projects.get_by_id(project_id)
-        if project.user_id != user_id:
-            # Do not disclose that another user's project exists.
-            raise NotFoundError("Проект не найден")
+        if not actor.can_access(project.user_id):
+            raise PermissionDeniedError("Нет доступа к чужому проекту")
         return project
 
     def create(self, user_id: uuid.UUID, data: Mapping[str, Any]) -> Project:
         return self.projects.create(user_id, data)
 
-    def update(
-        self, user_id: uuid.UUID, project_id: uuid.UUID, changes: Mapping[str, Any]
-    ) -> Project:
-        self.get_owned(user_id, project_id)
+    def update(self, actor: Actor, project_id: uuid.UUID, changes: Mapping[str, Any]) -> Project:
+        self.get_owned(actor, project_id)
         return self.projects.update(project_id, changes)
 
-    def duplicate(self, user_id: uuid.UUID, project_id: uuid.UUID) -> Project:
-        source = self.get_owned(user_id, project_id)
+    def duplicate(self, actor: Actor, project_id: uuid.UUID) -> Project:
+        """Копия всегда принадлежит тому, кто её сделал."""
+        source = self.get_owned(actor, project_id)
         data = deepcopy(
             {
                 "title": f"{source.title} — копия",
@@ -88,8 +87,8 @@ class ProjectService:
                 "roof_layout": source.roof_layout,
             }
         )
-        return self.projects.create(user_id, data)
+        return self.projects.create(actor.user_id, data)
 
-    def delete(self, user_id: uuid.UUID, project_id: uuid.UUID) -> None:
-        self.get_owned(user_id, project_id)
+    def delete(self, actor: Actor, project_id: uuid.UUID) -> None:
+        self.get_owned(actor, project_id)
         self.projects.delete(project_id)

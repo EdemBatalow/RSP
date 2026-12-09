@@ -73,7 +73,7 @@ python -m venv .venv
 # source .venv/bin/activate       # macOS / Linux
 
 pip install -r requirements.txt
-python ../scripts/init_env.py   # локальный .env со случайным SECRET_KEY
+python ../scripts/init_env.py   # локальный .env со случайным JWT_SECRET
 python -m app.db.seed             # создаёт таблицы и наполняет каталог
 
 python -m app                     # адрес и порт из .env
@@ -100,7 +100,7 @@ npm run dev
 
 ```bash
 docker build -t solarcalc-api:latest .
-docker run -d --name solarcalc-api -p 8000:8000 -e SECRET_KEY=<строка от 32 символов> solarcalc-api:latest
+docker run -d --name solarcalc-api -p 8000:8000 -e JWT_SECRET=<строка от 32 символов> solarcalc-api:latest
 ```
 
 Лабораторная №4: [Dockerfile, запуск и проверка](lab/04-docker/README.md).
@@ -165,6 +165,31 @@ curl -s -X POST http://localhost:8000/api/v1/auth/register \
 
 Отчёт: [lab/08-validation](lab/08-validation/README.md).
 
+
+### ЛР 9 — аутентификация и авторизация JWT
+
+Пароли хранятся как хеш bcrypt, `POST /auth/login` выдаёт JWT (`userId`, `role`, срок
+`JWT_TTL`), подписанный `JWT_SECRET` из окружения. Роли:
+
+| Роль | Доступ |
+|---|---|
+| гость | калькулятор, справочники и каталог на чтение, регистрация и вход |
+| `user` | плюс свои проекты и коммерческие предложения; к чужим — 403 |
+| `admin` | плюс управление каталогом (`/admin/*`) и проекты любых пользователей |
+
+Защищены `/auth/me`, `/projects/*`, `/offers/*`, `/admin/*`: без действительного токена —
+401 `UNAUTHORIZED`, без прав — 403 `FORBIDDEN`. Первый аккаунт в пустой базе становится
+администратором; в работающей базе роль назначается так:
+`docker compose exec db psql -U solarcalc -d solarcalc -c "UPDATE users SET is_admin = true WHERE email = '…'"`.
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8000/api/v1/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","password":"solar-test-password"}' | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+curl -s http://localhost:8000/api/v1/projects -H "Authorization: Bearer $TOKEN"
+```
+
+Отчёт: [lab/09-auth](lab/09-auth/README.md).
+
 ---
 
 ## Backend
@@ -186,14 +211,14 @@ curl -s -X POST http://localhost:8000/api/v1/auth/register \
 | `APP_ENV` | `development` | Окружение: development, testing, production |
 | `HTTP_HOST` | `127.0.0.1` | Адрес при запуске `python -m app` |
 | `HTTP_PORT` | `8000` | Порт при запуске `python -m app` |
-| `SECRET_KEY` | Обязателен | Ключ JWT от 32 символов; создаётся `scripts/init_env.py` |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `20160` | Срок жизни токена, две недели |
+| `JWT_SECRET` | Обязателен | Ключ подписи JWT от 32 символов; создаётся `scripts/init_env.py` (прежнее имя `SECRET_KEY` тоже принимается) |
+| `JWT_TTL` | `1209600` | Время жизни токена, секунды (две недели) |
 | `CORS_ORIGINS` | `http://localhost:3000` | Разрешённые источники, через запятую |
 | `NASA_POWER_ENABLED` | `true` | Уточнять инсоляцию через NASA POWER |
 | `NASA_POWER_TIMEOUT` | `12` | Таймаут запроса, секунды |
 
 Файл `backend/.env` исключён из Git. В репозитории хранится шаблон `.env.example`
-без секретов. Переменные процесса имеют приоритет над `.env`. После смены `SECRET_KEY`
+без секретов. Переменные процесса имеют приоритет над `.env`. После смены `JWT_SECRET`
 необходимо войти в аккаунт снова.
 
 ### PostgreSQL
