@@ -152,17 +152,21 @@ curl -s -X POST $API/offers -H "Authorization: Bearer $TOKEN" -H "Content-Type: 
 
 ### Лабораторные работы
 
-| № | Тема | Отчёт |
-|---|---|---|
-| 1 | Архитектура информационной системы | [lab/01-architecture](lab/01-architecture/) |
-| 3 | Многослойная архитектура | [lab/03-layered](lab/03-layered/README.md) |
-| 4 | Docker | [lab/04-docker](lab/04-docker/README.md) |
-| 5 | PostgreSQL, миграции, Docker Compose | [lab/05-postgres-compose](lab/05-postgres-compose/README.md) |
-| 6 | Слой доступа к данным (Repository) | [lab/06-repository](lab/06-repository/README.md) |
-| 7 | Сервисный слой и CRUD | [lab/07-service-layer](lab/07-service-layer/README.md) |
-| 8 | Валидация и обработка ошибок | [lab/08-validation](lab/08-validation/README.md) |
-| 9 | Аутентификация и авторизация JWT | [lab/09-auth](lab/09-auth/README.md) |
-| 10 | Тестирование, наблюдаемость и сборка | [lab/10-final](lab/10-final/README.md) |
+Ветка `main` содержит полностью выполненную работу. Состояние проекта после каждой
+лабораторной сохранено в отдельной ветке (столбец «Ветка»).
+
+| № | Тема | Отчёт | Ветка |
+|---|---|---|---|
+| 1 | Архитектура информационной системы | [lab/01-architecture](lab/01-architecture/) | `lab-01-architecture` |
+| 2 | REST API и спецификация OpenAPI 3.0 | [lab/02-openapi](lab/02-openapi/README.md) | `lab-02-openapi` |
+| 3 | Многослойная архитектура | [lab/03-layered](lab/03-layered/README.md) | `lab-03-layered` |
+| 4 | Docker | [lab/04-docker](lab/04-docker/README.md) | `lab-04-docker` |
+| 5 | PostgreSQL, миграции, Docker Compose | [lab/05-postgres-compose](lab/05-postgres-compose/README.md) | `lab-05-postgres-compose` |
+| 6 | Слой доступа к данным (Repository) | [lab/06-repository](lab/06-repository/README.md) | `lab-06-repository` |
+| 7 | Сервисный слой и CRUD | [lab/07-service-layer](lab/07-service-layer/README.md) | `lab-07-service-layer` |
+| 8 | Валидация и обработка ошибок | [lab/08-validation](lab/08-validation/README.md) | `lab-08-validation` |
+| 9 | Аутентификация и авторизация JWT | [lab/09-auth](lab/09-auth/README.md) | `lab-09-auth` |
+| 10 | Тестирование, наблюдаемость и сборка | [lab/10-final](lab/10-final/README.md) | `lab-10-final` |
 
 ---
 

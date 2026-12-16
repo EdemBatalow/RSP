@@ -279,32 +279,36 @@ SolarCalc Pro — веб-платформа для расчёта и проек�
 
 # REST API Specs (Лабораторная работа №2)
 
-Все маршруты относятся к модульному REST API SolarCalc Pro. Префикс `/api/v1` используется для бизнес-операций; `/health` является техническим endpoint проверки сервиса.
+Все маршруты относятся к модульному REST API SolarCalc Pro. Префикс `/api/v1` используется для бизнес-операций; `/health` является техническим endpoint проверки сервиса. Таблица описывает текущий контракт (`openapi.yaml`); состояние на момент ЛР2 — в ветке `lab-02-openapi`.
 
 | Метод | URI | Описание | Доступ | Ожидаемый код |
 |---|---|---|---|---|
-| GET | `/health` | Проверка доступности backend | Все | 200 OK |
+| GET | `/health`, `/api/v1/health` | Состояние сервиса и базы данных | Все | 200 OK / 503 |
 | POST | `/api/v1/auth/register` | Регистрация пользователя и получение JWT | Гость | 201 Created |
 | POST | `/api/v1/auth/login` | Вход в систему и получение JWT | Гость | 200 OK |
-| GET | `/api/v1/auth/me` | Получение данных текущего пользователя | Пользователь | 200 OK |
-| GET | `/api/v1/reference/regions` | Список регионов и координат | Гость | 200 OK |
-| GET | `/api/v1/reference/appliances` | Справочник типовых приборов | Гость | 200 OK |
+| GET | `/api/v1/auth/me` | Данные текущего пользователя | Пользователь | 200 OK |
+| GET | `/api/v1/reference/{regions,appliances,appliance-categories,system-types,battery-types,azimuth-presets}` | Справочники | Гость | 200 OK |
+| GET | `/api/v1/reference/insolation` | Инсоляция для точки | Гость | 200 OK |
 | POST | `/api/v1/calculate/tilt` | Расчёт оптимального уклона и потерь ориентации | Гость | 200 OK |
 | POST | `/api/v1/calculate` | Расчёт параметров солнечной станции | Гость | 200 OK |
-| GET | `/api/v1/equipment/panels` | Список солнечных панелей | Гость | 200 OK |
-| GET | `/api/v1/equipment/inverters` | Список инверторов | Гость | 200 OK |
-| GET | `/api/v1/equipment/batteries` | Список аккумуляторов | Гость | 200 OK |
+| GET | `/api/v1/equipment/{panels,inverters,batteries}` | Каталог оборудования | Гость | 200 OK |
 | POST | `/api/v1/equipment/select` | Подбор совместимого комплекта оборудования | Гость | 200 OK |
 | POST | `/api/v1/equipment/configurations` | Формирование вариантов комплектации | Гость | 200 OK |
 | GET | `/api/v1/projects` | Список проектов пользователя | Пользователь | 200 OK |
 | POST | `/api/v1/projects` | Создание проекта | Пользователь | 201 Created |
-| GET | `/api/v1/projects/{project_id}` | Получение проекта | Пользователь | 200 OK |
-| PATCH | `/api/v1/projects/{project_id}` | Частичное обновление проекта | Пользователь | 200 OK |
-| POST | `/api/v1/projects/{project_id}/duplicate` | Дублирование проекта | Пользователь | 200 OK |
-| DELETE | `/api/v1/projects/{project_id}` | Удаление проекта | Пользователь | 204 No Content |
-| GET/POST/PATCH/DELETE | `/api/v1/admin/{panels,inverters,batteries}` | Управление каталогом оборудования | Администратор | 200/201/204 |
+| GET | `/api/v1/projects/{project_id}` | Получение проекта | Владелец, администратор | 200 OK |
+| PUT | `/api/v1/projects/{project_id}` | Полная замена проекта | Владелец, администратор | 200 OK |
+| PATCH | `/api/v1/projects/{project_id}` | Частичное обновление проекта | Владелец, администратор | 200 OK |
+| POST | `/api/v1/projects/{project_id}/duplicate` | Дублирование проекта | Владелец, администратор | 200 OK |
+| DELETE | `/api/v1/projects/{project_id}` | Удаление проекта | Владелец, администратор | 204 No Content |
+| POST | `/api/v1/offers` | Выдача коммерческого предложения по проекту | Владелец проекта, администратор | 201 Created |
+| GET | `/api/v1/offers/{offer_id}` | Получение предложения | Владелец, администратор | 200 OK |
+| POST | `/api/v1/offers/{offer_id}/cancel` | Отмена предложения | Владелец, администратор | 200 OK |
+| POST | `/api/v1/admin/{panels,inverters,batteries}` | Добавление позиции каталога | Администратор | 201 Created |
+| PATCH/DELETE | `/api/v1/admin/{panels,inverters,batteries}/{id}` | Изменение и удаление позиции каталога | Администратор | 200 OK / 204 No Content |
+| GET | `/api/v1/admin/stats` | Сводка по каталогу, проектам и пользователям | Администратор | 200 OK |
 
-Ошибки API описываются единой схемой `ErrorResponse`: поле `detail` содержит сообщение, а необязательное поле `errors` — детали ошибок валидации.
+Ошибки API описываются единой схемой `Error`: `{"error": {"code", "message", "details", "requestId", "timestamp"}}`. Коды: 400 — неверные данные, 401 — нет или неверный токен, 403 — чужой ресурс или нет роли, 404 — не найдено, 409 — конфликт состояния, 500 — внутренняя ошибка.
 
 # Лабораторная работа №3: каркас и слоистая архитектура
 
