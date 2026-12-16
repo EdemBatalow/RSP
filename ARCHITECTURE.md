@@ -302,6 +302,8 @@ SolarCalc Pro — веб-платформа для расчёта и проек�
 | PATCH | `/api/v1/projects/{project_id}` | Частичное обновление проекта | Пользователь | 200 OK |
 | POST | `/api/v1/projects/{project_id}/duplicate` | Дублирование проекта | Пользователь | 200 OK |
 | DELETE | `/api/v1/projects/{project_id}` | Удаление проекта | Пользователь | 204 No Content |
-| GET/POST/PATCH/DELETE | `/api/v1/admin/{panels,inverters,batteries}` | Управление каталогом оборудования | Администратор | 200/201/204 |
+| POST | `/api/v1/admin/{panels,inverters,batteries}` | Добавление позиции каталога | Администратор | 201 Created |
+| PATCH/DELETE | `/api/v1/admin/{panels,inverters,batteries}/{id}` | Изменение и удаление позиции каталога | Администратор | 200 OK / 204 No Content |
+| GET | `/api/v1/admin/stats` | Сводка по пользователям, проектам и каталогу | Администратор | 200 OK |
 
 Ошибки API описываются единой схемой `ErrorResponse`: поле `detail` содержит сообщение, а необязательное поле `errors` — детали ошибок валидации.
